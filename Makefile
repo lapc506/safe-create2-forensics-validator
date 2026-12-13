@@ -4,7 +4,7 @@ FORGE ?= forge
 CAST ?= cast
 ANVIL ?= anvil
 PODMAN ?= podman
-FOUNDRY_IMAGE ?= ghcr.io/foundry-rs/foundry:latest
+FOUNDRY_IMAGE ?= ghcr.io/foundry-rs/foundry:v1.10.1
 SVM_CACHE_VOL ?= foundry-svm-cache
 RPC_URL ?=
 BSC_RPC_URL ?= https://bsc-dataseed.binance.org
@@ -16,8 +16,10 @@ PODMAN_RUN := $(PODMAN) run --rm --userns=keep-id -v "$$(pwd):/workspace" -v "$(
 
 .PHONY: install fmt fmt-check build test test-v snapshot coverage clean ci \
 	docker-build docker-test podman-cache podman-install podman-build podman-test \
+	podman-test-replay podman-test-all \
 	podman-validate-case podman-simulate-bsc-fork anvil anvil-fork validate-case \
-	podman-prepare-recovery podman-sign-recovery podman-execute-recovery
+	podman-prepare-recovery podman-sign-recovery podman-execute-recovery \
+	security-audit
 
 install:
 	$(FORGE) soldeer install
@@ -54,7 +56,13 @@ podman-install: podman-cache
 podman-build:
 	$(PODMAN) build -t safe-create2-forensics-validator:foundry .
 podman-test: podman-cache
-	$(PODMAN_RUN) "forge fmt --check && forge build --sizes && forge test -vvv"
+	$(PODMAN_RUN) "forge fmt --check && forge build --sizes && forge test --no-match-path 'test/RecoveryReplay.t.sol' -vvv"
+podman-test-replay: podman-cache
+	@test -f "$(CASE)" || (echo "Missing $(CASE)"; exit 1)
+	$(PODMAN_RUN) "set -a; . './$(CASE)'; set +a; BSC_RPC_URL='$(BSC_RPC_URL)' forge test --match-path 'test/RecoveryReplay.t.sol' -vvv"
+podman-test-all: podman-cache
+	@test -f "$(CASE)" || (echo "Missing $(CASE)"; exit 1)
+	$(PODMAN_RUN) "set -a; . './$(CASE)'; set +a; forge fmt --check && forge build --sizes && forge test -vvv"
 podman-validate-case: podman-cache
 	@test -f "$(CASE)" || (echo "Missing $(CASE)"; exit 1)
 	$(PODMAN_RUN) "set -a; . './$(CASE)'; set +a; forge script script/ValidateSafeProxy.s.sol --rpc-url '$(or $(RPC_URL),$(WLD_RPC_URL))'"
@@ -80,3 +88,10 @@ docker-build:
 docker-test:
 	docker run --rm -v "$$(pwd):/workspace" -w /workspace $(FOUNDRY_IMAGE) "forge test -vvv"
 ci: fmt-check build test
+security-audit:
+	@test -n "$$(command -v slither)" || (echo "slither not found. Run: pipx install slither-analyzer==0.11.6"; exit 1)
+	@test -n "$$(command -v forge)" || (echo "forge not found. Run: foundryup --install v1.10.1"; exit 1)
+	set -o pipefail; $(FORGE) soldeer install 2>&1 | tee security-audit.log
+	# solc-version is excluded: src/ deliberately pins 0.7.6 for bytecode
+	# equivalence with the on-chain Safe v1.3.0 (see docs/journal/findings/2026-12-12/security-audit-slither-solc076.md).
+	set -o pipefail; slither . --config slither.config.json --exclude solc-version 2>&1 | tee -a security-audit.log

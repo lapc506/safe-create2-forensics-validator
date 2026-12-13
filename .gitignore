@@ -1,6 +1,7 @@
 cache/
 out/
 lib/
+security-audit.log
 .env
 broadcast/
 
