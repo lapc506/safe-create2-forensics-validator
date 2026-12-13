@@ -77,3 +77,14 @@ Las dos evidencias de better-toolkits viven en **ese** repo, junto a su change
   `podman build` + `make podman-test`, UI `pnpm build`, YAML válido y greps
   de rutas viejas/dependencias limpios en archivos vivos. Queda en el working
   tree para revisión, commit y CI real del controller.
+
+## 6. Cuenta de difusión fondeada (explicación al usuario, versionada)
+
+- `broadcaster-funded-account.md`: por qué la recuperación necesita una
+  cuenta fondeada con BNB si la autorización viene de la firma del owner
+  (firmar ≠ entregar; el Safe valida la firma sin importar el sender en
+  v=27/28; la wallet owner tenía 0 BNB verificados on-chain el 2026-12-12).
+  Incluye la evaluación honesta de la referencia externa
+  worldcoin/developer-portal#1730: mismo patrón de recuperación, pero nada
+  sobre gas/difusión (sin respuestas). El runbook del `README.md` raíz
+  enlaza a ese finding.

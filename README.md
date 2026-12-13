@@ -93,7 +93,10 @@ which enter `contracts/` internally.
    fondear la owner con un poco de BNB y usarla de difusora, o usar una
    cuenta separada fondeada solo con el gas necesario (ideal: wallet
    desechable fondeada justo; su llave no autoriza fondos del Safe, pero se
-   trata como secreta igual).
+   trata como secreta igual). En una frase: firmar y entregar son trabajos
+   distintos — el sello es del owner, el flete en BNB lo paga quien envia.
+   Explicacion completa (prosa + tecnica + evidencia on-chain de ese 0 BNB):
+   `docs/journal/findings/2026-12-12/broadcaster-funded-account.md`.
 3. **La direccion destino** de los USDC, confirmada character por character
    (checksum EIP-55). Es irreversible.
 4. Foundry 1.10.1 local o Podman (los targets de abajo resuelven via Podman).
