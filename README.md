@@ -1,52 +1,58 @@
 # Safe CREATE2 Forensics Validator
 
-A reproducible Foundry project for validating the deterministic deployment formula used by Safe/Gnosis Safe Proxy Factory v1.3.0.
+Proyecto reproducible en Foundry para validar la fórmula de despliegue
+determinista que usa Safe/Gnosis Safe Proxy Factory v1.3.0.
 
-It separates:
+El proyecto separa:
 
-1. EIP-1014 CREATE2 address math.
-2. Safe Proxy Factory v1.3.0 salt derivation.
-3. Exact SafeProxy creation bytecode retrieved from the deployed factory.
-4. The singleton constructor argument appended to that creation bytecode.
-5. Optional comparison with an expected proxy address.
+1. La matemática de direcciones CREATE2 (EIP-1014).
+2. La derivación del salt de Safe Proxy Factory v1.3.0.
+3. El bytecode exacto de creación de SafeProxy, obtenido de la factory ya desplegada.
+4. El argumento del constructor del singleton agregado a ese bytecode de creación.
+5. La comparación opcional contra una dirección de proxy esperada.
 
-This project is intended for forensic/technical validation. The validation
-scripts above do not broadcast transactions or move funds; the recovery
-execute adapter (`contracts/adapters/driving/cli/ExecuteBscRecovery.s.sol`)
-broadcasts only when the operator runs it with a funded broadcaster key
-(see the runbook below).
+Este proyecto nació para validación forense/técnica. Los scripts de
+validación no transmiten transacciones ni mueven fondos; el adaptador de
+ejecución de la recuperación
+(`contracts/adapters/driving/cli/ExecuteBscRecovery.s.sol`) transmite **solo**
+cuando vos lo corrés en tu terminal con una cuenta de difusión fondeada
+(ver el paso a paso más abajo).
 
-## Sources
+## Fuentes
 
-- Foundry deterministic deployments guide:
+- Guía de despliegues deterministas de Foundry:
   https://www.getfoundry.sh/guides/deterministic-deployments-using-create2
-- NOWNodes CREATE2 guide:
+- Guía CREATE2 de NOWNodes:
   https://nownodes.io/blog/create2-in-solidity-how-to-predict-contract-addresses-across-networks/
-- Safe v1.3.0 deployment documentation/changelog:
+- Documentación y changelog de despliegue de Safe v1.3.0:
   https://github.com/safe-fndn/safe-smart-account/blob/main/CHANGELOG.md
-- Safe Proxy Factory source:
+- Código fuente de Safe Proxy Factory:
   https://github.com/safe-fndn/safe-smart-account/blob/main/contracts/proxies/SafeProxyFactory.sol
-- Safe Proxy Factory v1.3.0 address:
+- Dirección de Safe Proxy Factory v1.3.0:
   https://etherscan.io/address/0xa6B71E26C5e0845f74c812102Ca7114b6a896AB2
 
-## Important distinction
+## Una distinción importante
 
-For a Safe Proxy Factory v1.3.0 deployment, the CREATE2 deployer is the factory contract itself.
+Para un despliegue con Safe Proxy Factory v1.3.0, quien despliega por CREATE2
+es el propio contrato factory.
 
-The factory derives:
+La factory deriva:
 
 `proxySalt = keccak256(abi.encodePacked(keccak256(initializer), saltNonce))`
 
-and constructs the CREATE2 init code as:
+y construye el código de inicialización CREATE2 como:
 
 `abi.encodePacked(type(SafeProxy).creationCode, uint256(uint160(singleton)))`
 
-The validator therefore uses the factory's own `proxyCreationCode()` result. This avoids accidentally changing the init-code hash by recompiling a locally reconstructed proxy with different metadata, compiler settings, or source layout.
+Por eso el validador usa el resultado de la propia factory
+(`proxyCreationCode()`). Así no cambia sin querer el hash del código de
+inicialización por recompilar localmente un proxy con otros metadatos,
+otra configuración del compilador u otra disposición de archivos.
 
-## Run
+## Cómo correr las pruebas
 
-Install Foundry and dependencies, then (the Foundry project lives in the
-`contracts/` bounded context):
+Instalá Foundry y las dependencias, y luego (el proyecto Foundry vive en el
+contexto acotado `contracts/`):
 
 ```bash
 cd contracts
@@ -54,7 +60,7 @@ forge soldeer install
 forge test -vvv
 ```
 
-For a configured RPC:
+Para validar contra un RPC configurado:
 
 ```bash
 export RPC_URL="https://..."
@@ -68,114 +74,118 @@ cd contracts
 forge script adapters/driving/cli/ValidateSafeProxy.s.sol --rpc-url "$RPC_URL"
 ```
 
-From the repo root you can also use the `Makefile` targets (`make ci`,
-`make podman-test`, `make podman-prepare-recovery`, `make security-audit`, …),
-which enter `contracts/` internally.
+Desde la raíz del repositorio también podés usar los targets del `Makefile`
+(`make ci`, `make podman-test`, `make podman-prepare-recovery`,
+`make security-audit`, …), que entran a `contracts/` internamente.
 
-## Recuperacion real en BSC (paso a paso, solo el propietario)
+## Recuperación real en BSC (paso a paso, solo el propietario)
 
-> Esta sección es el runbook del operador (JCMF). Todo ocurre en **su**
-> terminal local: ninguna llave privada entra nunca al navegador, al repo ni
-> a esta documentación.
+> Este es tu runbook, Juan Carlos. Todo ocurre en **tu** terminal local:
+> ninguna llave privada entra nunca al navegador, al repositorio ni a esta
+> documentación. Los 471,05 USDC están en la dirección predicha del proxy,
+> que todavía no fue desplegado: por eso primero se despliega ahí y recién
+> después se mueve el saldo.
 
-### Prerrequisitos (solo el propietario los tiene)
+### Requisitos previos (solo vos los tenés)
 
-1. **La llave privada del owner** (`OWNER_EOA`), solo tecleada en su terminal.
-2. **Una cuenta de difusion fondeada con BNB.** Toda transaccion en BSC paga
-   gas en BNB desde la cuenta que la envia. La autorizacion de mover los
-   fondos no viene de esa cuenta: viene de la firma (r, s, v) del owner
-   verificada por el Safe dentro de `execTransaction`; con firmas ECDSA
-   (v=27/28) cualquier cuenta puede entregar la transaccion. Por eso la
-   cuenta de difusion **no necesita ser la owner**: solo paga gas (deploy del
-   proxy + ejecucion, centavos en BNB). Hoy la wallet owner tiene **0 BNB**
+1. **Tu llave privada de owner** (`OWNER_EOA`), tecleada solo en tu terminal.
+   Nadie más la necesita ni puede firmar por vos.
+2. **Una cuenta de difusión fondeada con BNB.** Toda transacción en BSC paga
+   gas en BNB desde la cuenta que la envía. La autorización para mover los
+   fondos no viene de esa cuenta: viene de tu firma (r, s, v) verificada por
+   el Safe dentro de `execTransaction`. Con firmas ECDSA (v=27/28) cualquier
+   cuenta puede entregar la transacción. Por eso la cuenta de difusión **no
+   necesita ser la tuya de owner**: solo paga el gas (el deploy del proxy más
+   la ejecución, centavos en BNB). Hoy tu wallet de owner tiene **0 BNB**
    (verificado on-chain el 2026-12-12, bloque 139030012): si difundiera ella
-   misma, la transaccion seria rechazada por fondos insuficientes. Opciones:
-   fondear la owner con un poco de BNB y usarla de difusora, o usar una
-   cuenta separada fondeada solo con el gas necesario (ideal: wallet
+   misma, la transacción sería rechazada por fondos insuficientes. Opciones:
+   fondear tu wallet owner con un poco de BNB y usarla de difusora, o usar una
+   cuenta separada fondeada solo con el gas necesario (ideal: una wallet
    desechable fondeada justo; su llave no autoriza fondos del Safe, pero se
    trata como secreta igual). En una frase: firmar y entregar son trabajos
-   distintos — el sello es del owner, el flete en BNB lo paga quien envia.
-   Explicacion completa (prosa + tecnica + evidencia on-chain de ese 0 BNB):
+   distintos — el sello es tuyo, el flete en BNB lo paga quien envía.
+   Explicación completa (en prosa + técnica + evidencia on-chain de ese 0 BNB):
    `docs/journal/findings/2026-12-12/broadcaster-funded-account.md`.
-3. **La direccion destino** de los USDC, confirmada character por character
-   (checksum EIP-55). Es irreversible.
-4. Foundry 1.10.1 local o Podman (los targets de abajo resuelven via Podman).
+3. **La dirección destino** de los USDC, confirmada carácter por carácter
+   (checksum EIP-55). Es irreversible: revisala dos veces.
+4. Foundry 1.10.1 local o Podman (los targets de abajo resuelven vía Podman).
 
 ### Pasos
 
 ```bash
-# 1) Preparar: imprime el safeTxHash EIP-712 a firmar (solo lectura, sin broadcast).
+# 1) Preparar: imprime el safeTxHash EIP-712 que tenés que firmar (solo lectura, sin transmitir).
 #    Ojo: se transfiere SIEMPRE el balance completo; el hash supone nonce 0
-#    (proxy aun sin desplegar, codesize 0).
-make podman-prepare-recovery RECOVERY_DESTINATION=0x<destino>
+#    (el proxy todavía no fue desplegado).
+make podman-prepare-recovery RECOVERY_DESTINATION=0x<tu-direccion-destino>
 
-# 2) Firmar LOCALMENTE en tu terminal (preferido: --interactive, sin historial):
+# 2) Firmar LOCALMENTE en tu terminal (preferido: --interactive, no deja la llave en el historial):
 cast wallet sign --no-hash --interactive <SAFE_TX_HASH>
 #    Alternativa equivalente:
-#    cast wallet sign --no-hash <SAFE_TX_HASH> --private-key <TU_CLAVE_SOLO_EN_TU_TERMINAL>
-#    La firma impresa es 0x + 130 hex. Dividirla:
-#      r = primeros 64 hex tras el 0x · s = siguientes 64 · v = ultimo byte (27/28)
-#    (el wizard de la UI —paso 4— deriva r/s/v si pegas la firma ya producida;
-#    la firma y el hash son datos publicos, la llave nunca se pega en la pagina)
+#    cast wallet sign --no-hash <SAFE_TX_HASH> --private-key <TU_LLAVE_SOLO_EN_TU_TERMINAL>
+#    La firma impresa es 0x + 130 hex. Dividila así:
+#      r = primeros 64 hex tras el 0x · s = siguientes 64 · v = último byte (27/28)
+#    (el wizard de la UI —paso 4— deriva r/s/v si pegás la firma ya producida;
+#    la firma y el hash son datos públicos, la llave nunca se pega en la página)
 
-# 3) Ejecutar: TRANSMITE en BSC mainnet. Deploya el proxy si falta y ejecuta
-#    el barrido en la misma corrida. Confirmar destino y firma ANTES de correrlo.
+# 3) Ejecutar: esto SÍ transmite en BSC mainnet. Despliega el proxy si falta
+#    y ejecuta el barrido en la misma corrida. Confirmá destino y firma ANTES de correrlo.
 make podman-execute-recovery \
-  RECOVERY_DESTINATION=0x<destino> R=0x<r> S=0x<s> V=<v> \
-  BROADCASTER_PRIVATE_KEY=<llave de difusion SOLO en tu terminal/env>
+  RECOVERY_DESTINATION=0x<tu-direccion-destino> R=0x<r> S=0x<s> V=<v> \
+  BROADCASTER_PRIVATE_KEY=<llave de difusión SOLO en tu terminal/entorno>
 
 # 4) Verificar contra la cadena (BSCScan o cast):
-#    - proxy desplegado en la direccion predicha, VERSION() == "1.3.0"
+#    - proxy desplegado en la dirección predicha, VERSION() == "1.3.0"
 #    - nonce() del Safe == 1
 #    - balanceOf(USDC) del proxy == 0
-#    - balanceOf(USDC) del destino aumento en 471.05467258
+#    - balanceOf(USDC) del destino aumentó en 471.05467258
 ```
 
-Si el paso 3 aborta en simulacion, nada se transmitio: corregir el dato
-(destino/firma/nonce) y repreparar. La verdad final siempre es la relectura
-on-chain del paso 4, nunca el exit del comando.
+Si el paso 3 aborta en simulación, nada se transmitió: corregí el dato
+(destino, firma o nonce) y volvé a preparar. La verdad final siempre es la
+relectura on-chain del paso 4, nunca la salida del comando.
 
-## Architecture (Clean Architecture + Hexagonal)
+## Arquitectura (Clean Architecture + Hexagonal)
 
-Monorepo with two bounded contexts; dependencies point inward
+Monorepo con dos contextos acotados; las dependencias apuntan hacia adentro
 (adapters → ports/use-cases → entities):
 
 ```text
-contracts/                        # on-chain bounded context (Foundry)
-  foundry.toml                    # soldeer deps under contracts/
-  core/entities/                  # pure domain (solc 0.7.6, no imports)
+contracts/                        # contexto on-chain (Foundry)
+  foundry.toml                    # dependencias Soldeer bajo contracts/
+  core/entities/                  # dominio puro (solc 0.7.6, sin imports)
   core/use-cases/                 # PrepareRecovery / ExecuteRecovery / ValidateCase
-  ports/driven/chain/             # ISafeChain.sol port (factory, Safe, ERC20)
-  adapters/driving/cli/           # thin forge-script entrypoints (broadcast lives here)
-  test/                           # forge tests
+  ports/driven/chain/             # puerto ISafeChain.sol (factory, Safe, ERC20)
+  adapters/driving/cli/           # entrypoints finos de forge script (el broadcast vive acá)
+  test/                           # tests de forge
 app/src/
-  core/entities/                  # case constants (pure domain of the UI)
-  core/use-cases/                 # recoveryFlow.ts (pure, no ethers/React)
-  ports/                          # chain.ts port consumed by the UI
-  adapters/driven/chain/          # ethersChain.ts (only ethers importer)
-  adapters/driving/ui/            # thin React panels
-  main.tsx / App.tsx              # composition root (wires the port)
+  core/entities/                  # constantes del caso (dominio puro de la UI)
+  core/use-cases/                 # recoveryFlow.ts (puro, sin ethers/React)
+  ports/                          # puerto chain.ts que consume la UI
+  adapters/driven/chain/          # ethersChain.ts (único que importa ethers)
+  adapters/driving/ui/            # paneles React finos
+  main.tsx / App.tsx              # raíz de composición (cablea el puerto)
 ```
 
-`core/` never imports `ports/`/`adapters/` at the entity level, use-cases
-import entities and ports only (never adapters), and the driving UI never
-imports ethers directly (only via the chain port).
+A nivel de entidades, `core/` nunca importa `ports/` ni `adapters/`; los
+use-cases importan solo entidades y puertos (nunca adaptadores), y la UI
+driving nunca importa ethers directamente (solo vía el puerto de cadena).
 
-No private key is required by the validation script.
+El script de validación no necesita ninguna llave privada.
 
-## Evidence discipline
+## Disciplina de evidencia
 
-For an actual forensic case, preserve the exact:
+Para un caso forense real, preservá exactamente:
 
-- transaction hash;
-- chain/network;
-- factory address;
-- singleton address;
-- initializer calldata bytes;
-- `saltNonce`;
-- expected proxy address;
-- `proxyCreationCode()` bytes or its hash;
-- RPC endpoint/provider used for the read;
-- block number at which the evidence was observed.
+- el hash de la transacción;
+- la cadena/red;
+- la dirección de la factory;
+- la dirección del singleton;
+- los bytes del calldata del initializer;
+- el `saltNonce`;
+- la dirección esperada del proxy;
+- los bytes de `proxyCreationCode()` o su hash;
+- el endpoint/proveedor RPC usado para la lectura;
+- el número de bloque al que corresponde la evidencia observada.
 
-Do not substitute decoded/re-encoded initializer data for the original calldata when doing the final comparison.
+No sustituyas datos de initializer decodificados/re-codificados por el
+calldata original al hacer la comparación final.
