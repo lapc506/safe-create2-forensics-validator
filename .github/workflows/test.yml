@@ -15,6 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: forge --version
+      - run: forge soldeer install
       - run: forge fmt --check
       - run: forge build --sizes
       - run: forge test -vvv

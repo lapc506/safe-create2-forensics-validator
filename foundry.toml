@@ -2,8 +2,17 @@
 src = "src"
 script = "script"
 test = "test"
-libs = ["lib"]
+libs = ["dependencies"]
 
-solc_version = "0.7.6"
+auto_detect_solc = true
 optimizer = false
 evm_version = "istanbul"
+
+[soldeer]
+remappings_generate = true
+remappings_regenerate = false
+remappings_version = false
+remappings_location = "txt"
+
+[dependencies]
+forge-std = "1.17.0"

@@ -18,8 +18,8 @@ interface ISafeProxyFactory130 {
 }
 
 contract SafeCreate2Validator {
-    address public constant SAFE_PROXY_FACTORY_V1_3_0 =
-        0xa6B71E26C5e0845f74c812102Ca7114b6a896AB2;
+    // CASE-SENSITIVE (EIP-55 checksum): if modified, keep exact mixed-case or all-lowercase hex.
+    address public constant SAFE_PROXY_FACTORY_V1_3_0 = 0xa6B71E26C5e0845f74c812102Ca7114b6a896AB2;
 
     /**
      * Safe v1.3.0 derives:
@@ -29,11 +29,7 @@ contract SafeCreate2Validator {
      * Source:
      * https://github.com/safe-fndn/safe-smart-account/blob/main/contracts/proxies/SafeProxyFactory.sol
      */
-    function safeSalt(bytes memory initializer, uint256 saltNonce)
-        public
-        pure
-        returns (bytes32)
-    {
+    function safeSalt(bytes memory initializer, uint256 saltNonce) public pure returns (bytes32) {
         return keccak256(abi.encodePacked(keccak256(initializer), saltNonce));
     }
 
@@ -45,19 +41,12 @@ contract SafeCreate2Validator {
      * Source:
      * https://www.getfoundry.sh/guides/deterministic-deployments-using-create2
      */
-    function computeCreate2Address(
-        address deployer,
-        bytes32 salt,
-        bytes memory initCode
-    ) public pure returns (address) {
-        return address(uint160(uint256(keccak256(
-            abi.encodePacked(
-                bytes1(0xff),
-                deployer,
-                salt,
-                keccak256(initCode)
-            )
-        ))));
+    function computeCreate2Address(address deployer, bytes32 salt, bytes memory initCode)
+        public
+        pure
+        returns (address)
+    {
+        return address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), deployer, salt, keccak256(initCode))))));
     }
 
     /**
@@ -71,14 +60,8 @@ contract SafeCreate2Validator {
      * Source:
      * https://github.com/safe-fndn/safe-smart-account/blob/main/contracts/proxies/SafeProxyFactory.sol
      */
-    function buildInitCode(
-        bytes memory proxyCreationCode,
-        address singleton
-    ) public pure returns (bytes memory) {
-        return abi.encodePacked(
-            proxyCreationCode,
-            uint256(uint160(singleton))
-        );
+    function buildInitCode(bytes memory proxyCreationCode, address singleton) public pure returns (bytes memory) {
+        return abi.encodePacked(proxyCreationCode, uint256(uint160(singleton)));
     }
 
     /**
@@ -92,24 +75,13 @@ contract SafeCreate2Validator {
         address singleton,
         bytes memory initializer,
         uint256 saltNonce
-    ) public pure returns (
-        address predicted,
-        bytes32 salt,
-        bytes32 initCodeHash
-    ) {
+    ) public pure returns (address predicted, bytes32 salt, bytes32 initCodeHash) {
         salt = safeSalt(initializer, saltNonce);
 
-        bytes memory initCode = buildInitCode(
-            proxyCreationCode,
-            singleton
-        );
+        bytes memory initCode = buildInitCode(proxyCreationCode, singleton);
 
         initCodeHash = keccak256(initCode);
 
-        predicted = computeCreate2Address(
-            SAFE_PROXY_FACTORY_V1_3_0,
-            salt,
-            initCode
-        );
+        predicted = computeCreate2Address(SAFE_PROXY_FACTORY_V1_3_0, salt, initCode);
     }
 }

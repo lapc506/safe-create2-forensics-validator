@@ -3,5 +3,6 @@
 cache
 out
 lib
+dependencies
 .env
 *.log
