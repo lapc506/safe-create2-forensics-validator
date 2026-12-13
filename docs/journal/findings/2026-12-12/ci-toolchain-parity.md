@@ -131,3 +131,68 @@ en la raíz del repo al correrlo); no debe commitearse.
   stderr al dispositivo nulo y la sonda `cast block-number` descarta ambos
   streams al dispositivo nulo. (El `anvil` de esa línea sí combina stdout y
   stderr a un archivo `/tmp/anvil.log` dentro del contenedor.)
+
+## 9. Causa raíz del CI real en rojo (ronda 2: runs de `9e86ec2`)
+
+El slice de la ronda 1 se commiteó (`9e86ec2`) y el CI real de GitHub falló en
+**ambos** runs del mismo push. Ningún comando del repo (forge, node) llegó a
+ejecutarse: los dos fallos están en el boundary runner/`actions/checkout`, no
+en el código ni en las versiones pineadas.
+
+| Run | Job | Fallo (log) |
+|---|---|---|
+| `49053539707` (push) | `checks` (container) | `EACCES: permission denied, open '/__w/_temp/_runner_file_commands/save_state_…'` dentro de `actions/checkout@v4`, vía `docker exec` en el contenedor. |
+| `49053539707` (push) | `ui` (runner pelado) | `git fetch --depth=1 origin +9e86ec2…:refs/remotes/origin/feat/bsc-recovery-real-flow` → `fatal: couldn't find remote ref 9e86ec2…`, exit 128 tras 3 reintentos; el rerun (01:56Z) repitió idéntico. |
+| `49053542547` (pull_request) | `checks` (container) | Mismo `EACCES` en `save_state_…` que en el run push. |
+| `49053542547` (pull_request) | `ui` (runner pelado) | `git fetch --depth=1 origin +22f49b5…:refs/remotes/pull/2/merge` → mismo `fatal: couldn't find remote ref`, exit 128 tras 3 reintentos. |
+
+- **Preexistencia:** los runs de `4f2fbac` (`49050710901` push,
+  `49050728645` pull_request, con `:latest` y antes del pineo) ya fallaban
+  `checks` con el mismo `EACCES`. Es un fallo sistémico del workflow, no
+  causado por el pineo de la ronda 1. En local todo estaba verde porque el
+  boundary es otro: el usuario del contenedor Foundry no puede escribir en el
+  directorio de file-commands del runner montado en `/__w/_temp`, y el fetch
+  por SHA es un mecanismo de checkout contra el servidor de GitHub, no contra
+  el repo local.
+- **H1 (confirmada):** jobs `container:` + checkout ⇒ el proceso Node de
+  checkout dentro del contenedor muere al escribir `save_state` antes de
+  fetchear. **Arreglo:** `checks` y `replay` des-containerizados; instalan
+  Foundry con el mismo patrón que ya usaba `security-audit`
+  (`curl … | bash`, `$HOME/.foundry/bin` a `GITHUB_PATH`,
+  `foundryup --install v1.10.1`), así que la paridad de versión sigue siendo
+  `1.10.1` exacto. La imagen como tal ya no se usa en CI; `Dockerfile` y
+  `FOUNDRY_IMAGE` del `Makefile` quedan intactos (runtime local podman).
+  Alternativa rechazada: `container.options` con usuario/root — mantendría el
+  desacople de permisos runner/contenedor (archivos root-owned en el
+  workspace, mapeo de uid frágil) frente a un patrón de instalación ya usado
+  en el mismo workflow sin contenedor.
+- **H2 (confirmada en ambos eventos):** con el checkout por defecto
+  (`fetch-depth: 1`, sin `ref`), checkout v4 deriva `commit = context.sha` y
+  construye el refspec `+<SHA>:<destino>` (rama en push, merge commit de PR
+  en pull_request): exactamente los comandos fatales de los logs. El servidor
+  no resuelve ese SHA como ref en ningún evento, ni en rerun minutos después.
+  **Arreglo (un solo mecanismo):** triggers `push: branches: [main]` +
+  `pull_request:` sin filtro (un push a rama de PR ya no dispara dos runs) y
+  `ref: ${{ github.head_ref || github.ref_name }}` en **los cinco** pasos de
+  checkout. Con un `ref` de rama no-SHA, checkout v4 deja `commit` vacío y
+  fetchea `refs/heads/<rama>*` (ref anunciada), evitando el refspec por SHA
+  en push y en pull_request.
+  Alternativas rechazadas:
+  - `fetch-depth: 0`: en el source v4, `getRefSpecForAllHistory` igual agrega
+    `+<commit>:refs/remotes/pull/<n>/merge` para eventos PR, o sea que el
+    fetch de PR seguiría conteniendo el refspec por SHA que falló; solo
+    arregla el caso push a rama.
+  - `ref` explícito al SHA del head: un input de 40 hex se clasifica como
+    commit y vuelve al mismo refspec `+<SHA>:…` que falló.
+  Tradeoff aceptado del `ref` por rama: en pull_request se testea el tip de
+  la rama head, no el merge commit sintético `refs/pull/<n>/merge`, y el tip
+  es el del momento del fetch (no el SHA del evento si la rama avanzó en la
+  cola). Alternativa `container.options` y las de arriba quedan como
+  segunda iteración si el run real lo exige.
+- **Job `ui`:** sin cambios salvo el `ref` de checkout (H3); su build nunca
+  llegó a correr en CI porque murió en checkout.
+- **Verificación:** local solo se probó `yaml.safe_load` (exit 0, sin
+  referencias a `container:`/`image:` en CI y `latest` solo en
+  `runs-on: ubuntu-latest`) y `forge fmt --check` (exit 0). **La verificación
+  final es el próximo run real de CI tras el push del controller: queda
+  pendiente y puede requerir una segunda iteración. No se afirma verde.**
