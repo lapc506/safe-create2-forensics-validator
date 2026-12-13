@@ -196,3 +196,51 @@ en el código ni en las versiones pineadas.
   `runs-on: ubuntu-latest`) y `forge fmt --check` (exit 0). **La verificación
   final es el próximo run real de CI tras el push del controller: queda
   pendiente y puede requerir una segunda iteración. No se afirma verde.**
+
+## 10. Causa raíz sha256 del `git init` de checkout (ronda 3: run `49054014975`)
+
+Sobre el commit de la ronda 2 (`0dcbc5e`), el run único de pull_request
+falló en `checks` y `ui` con un error nuevo y más claro, tras desaparecer los
+dos anteriores (ya no hay `EACCES` de contenedor ni `couldn't find remote
+ref` por SHA; el log muestra `ref: feat/bsc-recovery-real-flow` y el fetch ya
+va por `+refs/heads/feat/bsc-recovery-real-flow*:…`):
+
+```
+fatal: mismatched algorithms: client sha1; server sha256
+```
+
+- **Formato del repo (verificado):** este repositorio es object-format
+  `sha256` (`git rev-parse --show-object-format` en el checkout local devuelve
+  `sha256`). El `git init /home/runner/work/…` que corre `actions/checkout@v4`
+  en el runner crea el repo vacío en sha1 por defecto, y el `fetch` posterior
+  contra el servidor sha256 aborta con el mismatch (exit 128, 3 reintentos en
+  ambos jobs; el boundary es, otra vez, el runner de GitHub, no el repo local).
+- **Respaldo en el source de checkout v4** (descargado en la ronda 2 y
+  completado en esta): `git-command-manager.ts` implementa el init como
+  `execGit(['init', this.workingDirectory])` (líneas 362-364), sin ningún
+  `--object-format` explícito, y ningún archivo del source menciona `sha256`,
+  `object-format` ni `GIT_DEFAULT_HASH`. Además `execGit` copia **todo**
+  `process.env` al entorno del hijo (líneas 617-620) y solo superpone
+  `GIT_TERMINAL_PROMPT`, `GCM_INTERACTIVE`, `GIT_LFS_SKIP_SMUDGE` y
+  `GIT_HTTP_USER_AGENT` vía `gitEnv` (líneas 98-101, 662, 728): nada pisa una
+  variable de entorno de formato del repo.
+- **Respaldo en git local:** `git init --help` (git 2.53.0) documenta que la
+  variable de entorno `GIT_DEFAULT_HASH` (y `--object-format`) tiene
+  precedencia sobre `init.defaultObjectFormat` al fijar el formato de un repo
+  nuevo. Prueba empírica: `git init` a secas crea un repo `sha1`;
+  `GIT_DEFAULT_HASH=sha256 git init` crea uno `sha256` (verificado con
+  `rev-parse --show-object-format` en ambos).
+- **Mecanismo aplicado (solo A, sin tocar el tag de la action):** `env:
+  GIT_DEFAULT_HASH: sha256` en los **cinco** pasos de `actions/checkout`, es
+  decir únicamente dentro del proceso de checkout que ejecuta el `git init`.
+  Se prefirió el `env` del paso de checkout antes que a nivel de workflow o de
+  job para no propagar la variable a los pasos `run:` (forge/soldeer, slither,
+  node/pnpm, docker), que no la necesitan y así conservan su entorno intacto.
+  Alternativa B (subir el tag mayor de checkout a una versión con soporte
+  sha256 nativo) no se aplicó: con el env el source v4 ya es viable y subir el
+  tag mayor agregaba una varianza nueva sin necesidad; queda como reserva si
+  el run real mostrara otro límite del v4 con repos sha256.
+- **Verificación:** `yaml.safe_load` exit 0 con el `env` presente en los 5
+  checkout, más la prueba empírica de `git init` de arriba. **La verificación
+  final sigue siendo el próximo run real de CI tras el push del controller:
+  queda pendiente y puede requerir otra iteración. No se afirma verde.**

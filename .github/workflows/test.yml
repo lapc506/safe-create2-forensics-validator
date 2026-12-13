@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
         with:
           ref: ${{ github.head_ref || github.ref_name }}
       - run: curl -sL https://foundry.paradigm.xyz | bash
@@ -30,6 +32,8 @@ jobs:
     needs: checks
     steps:
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
         with:
           ref: ${{ github.head_ref || github.ref_name }}
       - run: curl -sL https://foundry.paradigm.xyz | bash
@@ -50,6 +54,8 @@ jobs:
     needs: checks
     steps:
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
         with:
           ref: ${{ github.head_ref || github.ref_name }}
       - uses: actions/setup-python@v5
@@ -68,6 +74,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
         with:
           ref: ${{ github.head_ref || github.ref_name }}
       - uses: actions/setup-node@v4
@@ -85,6 +93,8 @@ jobs:
     needs: checks
     steps:
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
         with:
           ref: ${{ github.head_ref || github.ref_name }}
       - run: docker build -t safe-create2-forensics-validator:ci .
