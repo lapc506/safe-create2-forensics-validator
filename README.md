@@ -110,15 +110,49 @@ Desde la raíz del repositorio también podés usar los targets del `Makefile`
    (checksum EIP-55). Es irreversible: revisala dos veces.
 4. Foundry 1.10.1 local o Podman (los targets de abajo resuelven vía Podman).
 
+### ¿En qué momento va cada cosa? (orden exacto)
+
+Firmar, cargar BNB y transmitir son tres momentos **distintos**: no los
+mezcles.
+
+1. **Cargar los BNB a la cuenta de difusión — al principio, antes de
+   ejecutar.** El deploy y la ejecución recién gastan BNB en el paso 3, así
+   que la cuenta tiene que tener saldo confirmado para ese momento. Hacelo
+   al empezar el trámite (no hay ventaja en esperar) y verificá el saldo
+   antes de ejecutar:
+   `cast balance <cuenta-difusion> --rpc-url https://bsc-dataseed.bnbchain.org`
+   tiene que dar un número mayor que 0. Si el saldo no llegó todavía, el
+   paso 3 se rechaza por fondos insuficientes y no se transmite nada.
+2. **Preparar — después de eso, en cualquier momento antes de firmar.** Es
+   solo lectura (paso 1 de abajo): no gasta BNB ni transmite nada.
+3. **Firmar con tu wallet owner — en tu terminal, después de preparar y
+   antes de ejecutar.** Firmar **no transmite nada y no gasta BNB**: es una
+   firma offline sobre el hash (`cast wallet sign --no-hash --interactive`),
+   tu llave nunca sale de tu máquina. Todavía no pasó nada on-chain en este
+   punto. La firma queda atada a ese destino y a ese nonce (0): si cambia el
+   destino, hay que repreparar y volver a firmar.
+4. **Ejecutar — recién acá se gasta el BNB.** La cuenta de difusión paga el
+   deploy del proxy y la ejecución; tu firma es la autorización que el Safe
+   verifica adentro. Si faltan la firma **o** el saldo, este paso no
+   transmite nada válido.
+
+En una línea: **cargar BNB primero · preparar · firmar offline en tu
+terminal · ejecutar (gasta BNB) · verificar.**
+
 ### Pasos
 
 ```bash
+# 0) Cargar los BNB a la cuenta de difusión AL PRINCIPIO y confirmar el saldo
+#    (este es el único momento en que depositás BNB; el gasto ocurre recién en el paso 3):
+#    cast balance <cuenta-difusion> --rpc-url https://bsc-dataseed.bnbchain.org   # debe dar > 0
+
 # 1) Preparar: imprime el safeTxHash EIP-712 que tenés que firmar (solo lectura, sin transmitir).
 #    Ojo: se transfiere SIEMPRE el balance completo; el hash supone nonce 0
 #    (el proxy todavía no fue desplegado).
 make podman-prepare-recovery RECOVERY_DESTINATION=0x<tu-direccion-destino>
 
-# 2) Firmar LOCALMENTE en tu terminal (preferido: --interactive, no deja la llave en el historial):
+# 2) Firmar LOCALMENTE en tu terminal (preferido: --interactive, no deja la llave en el historial).
+#    Firmar NO transmite nada y NO gasta BNB: es offline, recién el paso 3 transmite:
 cast wallet sign --no-hash --interactive <SAFE_TX_HASH>
 #    Alternativa equivalente:
 #    cast wallet sign --no-hash <SAFE_TX_HASH> --private-key <TU_LLAVE_SOLO_EN_TU_TERMINAL>
