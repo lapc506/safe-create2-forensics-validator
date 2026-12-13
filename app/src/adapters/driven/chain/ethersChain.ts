@@ -31,7 +31,10 @@ function injectedProvider(): Eip1193Like | undefined {
 }
 
 function getProvider(): ethers.JsonRpcProvider {
-  return new ethers.JsonRpcProvider(RPC_URL, 56, { staticNetwork: true });
+  // RPC_URL may be the dev-server relative proxy path ('/rpc'); ethers v6
+  // requires an absolute URL, so resolve relatives against the page origin.
+  const url = RPC_URL.startsWith('/') ? `${window.location.origin}${RPC_URL}` : RPC_URL;
+  return new ethers.JsonRpcProvider(url, 56, { staticNetwork: true });
 }
 
 async function fetchProxyCreationCodeWithProvider(provider: ethers.Provider, factory: string): Promise<string> {

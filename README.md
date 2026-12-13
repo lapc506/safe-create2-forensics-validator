@@ -78,6 +78,73 @@ Desde la raíz del repositorio también podés usar los targets del `Makefile`
 (`make ci`, `make podman-test`, `make podman-prepare-recovery`,
 `make security-audit`, …), que entran a `contracts/` internamente.
 
+## Puesta en marcha en tu localhost (clonar y levantar todo)
+
+Esto es todo lo que tenés que hacer en tu máquina para reproducir el
+escenario completo. No necesitás ninguna API key: el caso ya trae sus
+parámetros versionados en `evidence/*.env` y las lecturas usan el RPC
+público de BSC.
+
+### 1. Instalá las herramientas
+
+- **Git** (para clonar).
+- **Foundry 1.10.1** (la versión fijada en CI; si la instalás con foundryup:
+  `foundryup --install v1.10.1`), **o Podman** si preferís no instalar nada:
+  los targets `make podman-*` corren todo en el contenedor pineado `v1.10.1`.
+- **Node.js y pnpm** para la UI (el CI usa Node 26.8.2 y pnpm 12.16.1; con
+  versiones cercanas la UI corre igual, pero para reproducir los mismos
+  veredictos conviene usar esas).
+
+### 2. Cloná el repositorio y entrá a la rama principal
+
+```bash
+git clone https://github.com/lapc506/safe-create2-forensics-validator.git
+cd safe-create2-forensics-validator
+git checkout main
+```
+
+### 3. Levantá el contexto de contratos y corré la verificación base
+
+```bash
+cd contracts
+forge soldeer install     # baja forge-std desde Soldeer (lockfile versionado)
+forge test -vvv           # unitarios + fuzz/invariantes (sin tocar la red)
+```
+
+Sin Foundry local, desde la raíz del repo:
+
+```bash
+make podman-test          # fmt + build + tests unitarios en Podman rootless
+make podman-test-replay   # replay completo del caso sobre un fork real de BSC (solo lectura, sin llaves)
+```
+
+### 4. Levantá la UI web
+
+```bash
+cd app
+pnpm install
+pnpm dev                  # → http://localhost:5173
+```
+
+Recorrido rápido: pestaña **CASO** (parámetros) → **ESTADO ON-CHAIN**
+(saldo y bytecode leídos en vivo) → **VERIFICACIÓN CREATE2** (botón
+RECALCULAR) → **RECUPERACIÓN** (wizard de 5 pasos). La conexión de wallet
+del paso 1 es opcional y de solo lectura: sin wallet instalada el wizard
+sigue funcionando con el RPC público.
+
+### 5. Reproducí la recuperación real
+
+Seguí el runbook de la sección siguiente, en orden: cargar los BNB a la
+cuenta de difusión → preparar (`make podman-prepare-recovery`) → firmar en
+tu terminal (`cast wallet sign --no-hash --interactive …`) → ejecutar
+(`make podman-execute-recovery`, esto sí transmite) → verificar on-chain.
+
+Si algo falla al levantar: el puerto 5173 ocupado se cambia con
+`pnpm dev --port 5174`; un error de red/RPC en la UI se reintenta con
+ACTUALIZAR o RECALCULAR (el RPC público puede tener rate-limit); y ante la
+duda, `make podman-test-replay` confirma que la lógica del caso sigue
+íntegra contra BSC real sin gastar nada.
+
 ## Recuperación real en BSC (paso a paso, solo el propietario)
 
 > Este es tu runbook, Juan Carlos. Todo ocurre en **tu** terminal local:
