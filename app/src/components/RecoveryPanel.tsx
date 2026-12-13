@@ -230,8 +230,9 @@ export default function RecoveryPanel() {
 
   const prepareCommand = `make podman-prepare-recovery RECOVERY_DESTINATION=${destCheck.checksummed ?? '<DIRECCION_DESTINO_0x_VALIDADA>'}`;
   const castCommand = `cast wallet sign --no-hash ${safeTxHashNorm ?? '<SAFE_TX_HASH>'} --private-key <TU_CLAVE_QUE_TECLEAS_SOLO_EN_TU_TERMINAL>`;
-  const castInteractiveCommand = `cast wallet sign --no-hash ${safeTxHashNorm ?? '<SAFE_TX_HASH>'} --interactive`;
-  const executeCommand = `make podman-execute-recovery RECOVERY_DESTINATION=${destCheck.checksummed ?? '<DIRECCION_DESTINO>'} R=${sigParts?.r ?? '<R>'} S=${sigParts?.s ?? '<S>'} V=${sigParts ? String(sigParts.v) : '<V>'}`;
+  const castInteractiveCommand = `cast wallet sign --no-hash --interactive ${safeTxHashNorm ?? '<SAFE_TX_HASH>'}`;
+  const signMakeCommand = `make podman-sign-recovery SAFE_TX_HASH=${safeTxHashNorm ? safeTxHashNorm.slice(2) : '<SAFE_TX_HASH_64_HEX_SIN_0x>'} PRIVATE_KEY=<TU_CLAVE_DEL_OWNER_QUE_TECLEAS_SOLO_EN_TU_TERMINAL>`;
+  const executeCommand = `make podman-execute-recovery RECOVERY_DESTINATION=${destCheck.checksummed ?? '<DIRECCION_DESTINO>'} R=${sigParts?.r ?? '<R>'} S=${sigParts?.s ?? '<S>'} V=${sigParts ? String(sigParts.v) : '<V>'} BROADCASTER_PRIVATE_KEY=<TU_LLAVE_DE_DIFUSION_QUE_TECLEAS_SOLO_EN_TU_TERMINAL>`;
 
   const ownerMatches = wallet.account?.toLowerCase() === CASE.ownerEoa.toLowerCase();
   const canLeavePrepare = Boolean(destCheck.checksummed) && !nonceBlocked;
@@ -434,8 +435,9 @@ export default function RecoveryPanel() {
                   El despliegue es <b>permissionless</b>: cualquier cuenta con BNB para gas puede llamar
                   al factory y el proxy nace exactamente en la dirección predicha, conservando el saldo.
                   No hay un target make de despliegue standalone en el repo: al ejecutar, el script de
-                  ejecución despliega primero si el código es 0 (ExecuteBscRecovery.s.sol, líneas 67-69),
-                  antes de llamar execTransaction. Preparar (paso 3) no necesita el despliegue previo:
+                  ejecución despliega primero si el código es 0, <b>dentro del mismo bloque de broadcast</b>{' '}
+                  (<code>vm.startBroadcast()</code>, ExecuteBscRecovery.s.sol líneas 77-82) que en la misma
+                  corrida cubre el execTransaction. Preparar (paso 3) no necesita el despliegue previo:
                   solo lee el balance del token en esa dirección y calcula el hash con nonce 0.
                 </Alert>
                 <CommandBlock
@@ -510,9 +512,14 @@ export default function RecoveryPanel() {
           <Box>
             <Typography variant="h6" gutterBottom>Paso 4 — Firmar localmente (traspaso a tu terminal)</Typography>
             <Alert severity="success" sx={{ mb: 2 }}>
-              <AlertTitle>La clave no sale de tu máquina</AlertTitle>
+              <AlertTitle>Las claves no salen de tu máquina — hay dos, y ninguna se teclea aquí</AlertTitle>
               Firmás vos, en tu localhost, sobre el hash público. Esta página solo muestra los comandos
-              exactos y te ayuda a dividir la firma resultante en r/s/v. Nunca escribas tu clave aquí.
+              exactos y te ayuda a dividir la firma resultante en r/s/v. Nunca escribas ninguna clave en
+              esta página: <b>(a)</b> la llave del <b>owner</b> solo va en tu terminal, para firmar con cast;
+              <b> (b)</b> la llave de <b>difusión</b> solo va en tu terminal/entorno, para el target de
+              ejecución; solo paga el gas (necesita saldo en BNB en esa cuenta), puede ser otra cuenta
+              fondeada y no necesita ser la owner. En los comandos de abajo ambas aparecen solo como
+              marcadores de texto que vos reemplazás tecleando en tu terminal.
             </Alert>
             <Typography variant="body2" paragraph>
               <b>1.</b> En tu clon local del repo, corré la preparación del paso 3 y copiá el safeTxHash.
@@ -535,18 +542,20 @@ export default function RecoveryPanel() {
               Debe firmar la cuenta propietaria ({CASE.ownerEoa}). La salida es la firma:
               0x + 130 hex (65 bytes).
             </Typography>
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              <AlertTitle>Discrepancia verificada con el toolchain fijado — leela antes de firmar</AlertTitle>
-              PrepareBscRecovery.s.sol (línea 82) y el Makefile (línea 80) escriben la forma histórica
-              con <code>--offline</code>. La imagen Foundry v1.10.1 fijada en el Makefile (línea 7)
-              <b> rechaza</b> <code>--offline</code> («unexpected argument») y tampoco trae{' '}
-              <code>cast parse-rpc-json</code>. Por eso el comando de arriba omite ese flag:
-              verificado localmente con una clave dummy (la firma con --no-hash es igualmente local;
-              no necesita red). Si tu cast local es de otra versión y acepta --offline, agregarlo no cambia la firma.
+            <Alert severity="info" sx={{ mb: 2 }}>
+              <AlertTitle>Nota de versión de cast</AlertTitle>
+              El Makefile (línea 81) y PrepareBscRecovery.s.sol (líneas 83-85) ya usan la forma vigente
+              de arriba, verificada con Foundry v1.10.1. Versiones históricas citaban{' '}
+              <code>--offline</code>, que v1.10.1 rechaza («unexpected argument»); si tu cast local es de
+              otra versión y lo acepta, agregarlo no cambia la firma.
             </Alert>
             <CommandBlock
-              label="Alternativa: prompt interactivo de cast (no deja la clave en el historial de comandos)"
+              label="Alternativa preferida: prompt interactivo de cast (no deja la clave en el historial de comandos)"
               command={castInteractiveCommand}
+            />
+            <CommandBlock
+              label="Alternativa vía Makefile (tecleá la clave del owner solo en tu terminal; el hash va sin 0x)"
+              command={signMakeCommand}
             />
             <Typography variant="body2" paragraph>
               <b>3.</b> Dividí la firma en r/s/v: primeros 64 hex = R, siguientes 64 = S, último byte = V
@@ -571,21 +580,24 @@ export default function RecoveryPanel() {
                 <DataLine label="V (decimal)">{String(sigParts.v)}</DataLine>
               </Stack>
             )}
-            <CommandBlock label="Ejecutar la recuperación (en tu terminal, raíz del repo)" command={executeCommand} />
+            <CommandBlock label="Ejecutar la recuperación (en tu terminal, raíz del repo; la llave de difusión es solo un marcador)" command={executeCommand} />
             <Alert severity="warning">
-              <AlertTitle>Ojo: el target make actual no transmite en BSC — discrepancia a corregir</AlertTitle>
-              El encabezado de ExecuteBscRecovery.s.sol (líneas 49-53) documenta la ejecución real con
-              --broadcast, pero el target podman-execute-recovery del Makefile (línea 85) <b>no</b> pasa
-              --broadcast ni llave de difusión: tal como está, simula. No des el paso por ejecutado
-              hasta corregirlo/confirmarlo fuera de esta UI (el Makefile está fuera de alcance aquí).
-              La verdad es el paso 5: releé on-chain y verificá el Resultado. Corregir el Makefile es
-              un follow-up explícito.
+              <AlertTitle>Transacción real en BSC mainnet: verificá antes de ejecutar</AlertTitle>
+              A diferencia de la preparación, este comando <b>sí transmite</b>: el target
+              podman-execute-recovery exige R, S, V y BROADCASTER_PRIVATE_KEY, y pasa{' '}
+              <code>--broadcast --private-key $BROADCASTER_PRIVATE_KEY</code> (Makefile, líneas 85-87);
+              el script abre su propio bloque de broadcast con <code>vm.startBroadcast()</code>
+              (ExecuteBscRecovery.s.sol, líneas 77-103), que en la misma corrida cubre el despliegue
+              condicional del proxy —si todavía no existe— y el execTransaction. Antes de correrlo,
+              confirmá el destino, el monto (el balance completo) y que la firma corresponde a ese
+              safeTxHash. La llave de difusión solo paga el gas y puede ser otra cuenta fondeada.
+              Después de ejecutarlo, la verdad final sigue siendo la relectura del paso 5:
+              releé on-chain y verificá nonce, saldo del proxy y crédito al destino.
             </Alert>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-              Existe también el target podman-sign-recovery (Makefile, líneas 76-80), que exige la clave
-              en una variable de entorno del host. Esta página recomienda la firma directa en tu terminal
-              de arriba. Qué puede salir mal: firmar con otra cuenta; firmar un hash de otro destino/nonce;
-              ejecutar una simulación creyendo que es real (ver alerta).
+              Qué puede salir mal: firmar con otra cuenta que no sea la owner; firmar un hash de otro
+              destino o nonce; que la cuenta de difusión no tenga BNB para el gas; o una reversión
+              on-chain. Si falla algo, no reintentes a ciegas: releé el paso 5 y el motivo en cadena.
             </Typography>
           </Box>
         )}
@@ -637,8 +649,9 @@ export default function RecoveryPanel() {
             </Stack>
             <Divider sx={{ my: 2 }} />
             <Typography variant="body2" paragraph>
-              Si el nonce no cambió, la ejecución no llegó a la cadena (revisá la alerta del paso 4
-              sobre --broadcast). Si el proxy no quedó en 0, la transferencia no se completó.
+              Si el nonce no cambió, la corrida de ejecución no dejó cambio on-chain (pudo fallar o
+              revertir en la cadena): esta relectura es la verdad final sobre lo ocurrido, más allá de
+              cualquier mensaje de la terminal. Si el proxy no quedó en 0, la transferencia no se completó.
               Si el destino no recibió el monto, verificá dirección destino, token USDC de BSC
               ({CASE.bscUsdcToken}) y decimales (18 en BSC), y el estado de la transacción de
               ejecución en un explorador de BSC.

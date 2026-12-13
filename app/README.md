@@ -54,6 +54,10 @@ broadcastea transacciones por sí sola, y no acepta claves en ningún formulario
 La recuperación real requiere que el propietario (`OWNER_EOA`) prepare y firme la
 `execTransaction` en <b>su terminal local</b> (`script/PrepareBscRecovery.s.sol` +
 `cast wallet sign --no-hash …`; ver `script/ExecuteBscRecovery.s.sol` para la ejecución).
-Ojo con dos discrepancias documentadas en la propia UI (paso 4): la imagen Foundry v1.10.1
-fijada rechaza el flag histórico `--offline` que citan scripts/Makefile, y el target
-`podman-execute-recovery` actual no pasa `--broadcast`.
+El paso 4 distingue dos llaves que nunca se teclean en la página (solo como marcadores en la
+terminal propia): la del owner, para firmar con `cast wallet sign --no-hash …` (o `--interactive`),
+y la de difusión (`BROADCASTER_PRIVATE_KEY`), que solo paga gas —no necesita ser la owner— para
+`make podman-execute-recovery …`, que **sí transmite** en BSC mainnet (`--broadcast` en el Makefile
+y `vm.startBroadcast()` en el script, cubriendo el deploy condicional del proxy y el
+`execTransaction` en la misma corrida). Nota breve de versión: la imagen Foundry v1.10.1 fijada
+rechaza el flag histórico `--offline`; scripts y Makefile ya usan la forma verificada `--no-hash`.
