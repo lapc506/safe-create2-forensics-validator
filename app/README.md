@@ -77,3 +77,21 @@ y la de difusión (`BROADCASTER_PRIVATE_KEY`), que solo paga gas —no necesita 
 y `vm.startBroadcast()` en el script, cubriendo el deploy condicional del proxy y el
 `execTransaction` en la misma corrida). Nota breve de versión: la imagen Foundry v1.10.1 fijada
 rechaza el flag histórico `--offline`; scripts y Makefile ya usan la forma verificada `--no-hash`.
+
+### Pasos del operador (los mismos del runbook del README raiz)
+
+1. **Preparar** (solo lectura): `make podman-prepare-recovery RECOVERY_DESTINATION=0x<destino>`
+   desde la raiz del repo → copiar el `safeTxHash` impreso. Se transfiere siempre el
+   balance completo y el hash supone nonce 0 (proxy aun sin desplegar).
+2. **Firmar en tu terminal local**: `cast wallet sign --no-hash --interactive <SAFE_TX_HASH>`
+   (preferido, sin historial) o con `--private-key` tecleada solo en tu terminal.
+   Dividir la firma (0x + 130 hex): r = primeros 64 hex, s = siguientes 64, v = ultimo byte.
+   El paso 4 de esta UI deriva r/s/v si pegas la firma ya producida (dato publico).
+3. **Ejecutar** (transmite en BSC mainnet): `make podman-execute-recovery
+   RECOVERY_DESTINATION=… R=… S=… V=… BROADCASTER_PRIVATE_KEY=<solo en tu terminal/env>`.
+   La cuenta de difusion solo paga gas en BNB (deploy + ejecucion) y no necesita ser
+   la owner: la autorizacion es la firma del owner verificada por el Safe. Si esa
+   cuenta no tiene BNB, la transaccion es rechazada por fondos insuficientes.
+4. **Verificar**: nonce del Safe = 1, USDC del proxy = 0, destino acreditado
+   (relectura del paso 5 de esta UI contra tu baseline, o BSCScan). La relectura
+   on-chain es la verdad final, no el exit del comando.

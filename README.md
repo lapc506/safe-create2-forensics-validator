@@ -10,7 +10,11 @@ It separates:
 4. The singleton constructor argument appended to that creation bytecode.
 5. Optional comparison with an expected proxy address.
 
-This project is intended for forensic/technical validation. It does not broadcast transactions or move funds.
+This project is intended for forensic/technical validation. The validation
+scripts above do not broadcast transactions or move funds; the recovery
+execute adapter (`contracts/adapters/driving/cli/ExecuteBscRecovery.s.sol`)
+broadcasts only when the operator runs it with a funded broadcaster key
+(see the runbook below).
 
 ## Sources
 
@@ -67,6 +71,66 @@ forge script adapters/driving/cli/ValidateSafeProxy.s.sol --rpc-url "$RPC_URL"
 From the repo root you can also use the `Makefile` targets (`make ci`,
 `make podman-test`, `make podman-prepare-recovery`, `make security-audit`, …),
 which enter `contracts/` internally.
+
+## Recuperacion real en BSC (paso a paso, solo el propietario)
+
+> Esta sección es el runbook del operador (JCMF). Todo ocurre en **su**
+> terminal local: ninguna llave privada entra nunca al navegador, al repo ni
+> a esta documentación.
+
+### Prerrequisitos (solo el propietario los tiene)
+
+1. **La llave privada del owner** (`OWNER_EOA`), solo tecleada en su terminal.
+2. **Una cuenta de difusion fondeada con BNB.** Toda transaccion en BSC paga
+   gas en BNB desde la cuenta que la envia. La autorizacion de mover los
+   fondos no viene de esa cuenta: viene de la firma (r, s, v) del owner
+   verificada por el Safe dentro de `execTransaction`; con firmas ECDSA
+   (v=27/28) cualquier cuenta puede entregar la transaccion. Por eso la
+   cuenta de difusion **no necesita ser la owner**: solo paga gas (deploy del
+   proxy + ejecucion, centavos en BNB). Hoy la wallet owner tiene **0 BNB**
+   (verificado on-chain el 2026-12-12, bloque 139030012): si difundiera ella
+   misma, la transaccion seria rechazada por fondos insuficientes. Opciones:
+   fondear la owner con un poco de BNB y usarla de difusora, o usar una
+   cuenta separada fondeada solo con el gas necesario (ideal: wallet
+   desechable fondeada justo; su llave no autoriza fondos del Safe, pero se
+   trata como secreta igual).
+3. **La direccion destino** de los USDC, confirmada character por character
+   (checksum EIP-55). Es irreversible.
+4. Foundry 1.10.1 local o Podman (los targets de abajo resuelven via Podman).
+
+### Pasos
+
+```bash
+# 1) Preparar: imprime el safeTxHash EIP-712 a firmar (solo lectura, sin broadcast).
+#    Ojo: se transfiere SIEMPRE el balance completo; el hash supone nonce 0
+#    (proxy aun sin desplegar, codesize 0).
+make podman-prepare-recovery RECOVERY_DESTINATION=0x<destino>
+
+# 2) Firmar LOCALMENTE en tu terminal (preferido: --interactive, sin historial):
+cast wallet sign --no-hash --interactive <SAFE_TX_HASH>
+#    Alternativa equivalente:
+#    cast wallet sign --no-hash <SAFE_TX_HASH> --private-key <TU_CLAVE_SOLO_EN_TU_TERMINAL>
+#    La firma impresa es 0x + 130 hex. Dividirla:
+#      r = primeros 64 hex tras el 0x · s = siguientes 64 · v = ultimo byte (27/28)
+#    (el wizard de la UI —paso 4— deriva r/s/v si pegas la firma ya producida;
+#    la firma y el hash son datos publicos, la llave nunca se pega en la pagina)
+
+# 3) Ejecutar: TRANSMITE en BSC mainnet. Deploya el proxy si falta y ejecuta
+#    el barrido en la misma corrida. Confirmar destino y firma ANTES de correrlo.
+make podman-execute-recovery \
+  RECOVERY_DESTINATION=0x<destino> R=0x<r> S=0x<s> V=<v> \
+  BROADCASTER_PRIVATE_KEY=<llave de difusion SOLO en tu terminal/env>
+
+# 4) Verificar contra la cadena (BSCScan o cast):
+#    - proxy desplegado en la direccion predicha, VERSION() == "1.3.0"
+#    - nonce() del Safe == 1
+#    - balanceOf(USDC) del proxy == 0
+#    - balanceOf(USDC) del destino aumento en 471.05467258
+```
+
+Si el paso 3 aborta en simulacion, nada se transmitio: corregir el dato
+(destino/firma/nonce) y repreparar. La verdad final siempre es la relectura
+on-chain del paso 4, nunca el exit del comando.
 
 ## Architecture (Clean Architecture + Hexagonal)
 
