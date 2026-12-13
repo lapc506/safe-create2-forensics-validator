@@ -18,7 +18,9 @@ jobs:
         with:
           ref: ${{ github.head_ref || github.ref_name }}
       - run: curl -sL https://foundry.paradigm.xyz | bash
-      - run: echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+      - run: |
+          echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.config/.foundry/bin" >> "$GITHUB_PATH"
       - run: foundryup --install v1.10.1
       - run: forge --version
       - run: forge soldeer install
@@ -37,7 +39,9 @@ jobs:
         with:
           ref: ${{ github.head_ref || github.ref_name }}
       - run: curl -sL https://foundry.paradigm.xyz | bash
-      - run: echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+      - run: |
+          echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.config/.foundry/bin" >> "$GITHUB_PATH"
       - run: foundryup --install v1.10.1
       - run: forge soldeer install
       - run: |
@@ -63,7 +67,9 @@ jobs:
           python-version: '3.14.4'
       - run: pipx install slither-analyzer==0.11.6
       - run: curl -sL https://foundry.paradigm.xyz | bash
-      - run: echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+      - run: |
+          echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.config/.foundry/bin" >> "$GITHUB_PATH"
       - run: foundryup --install v1.10.1
       - run: forge soldeer install
       - run: slither . --config slither.config.json --exclude solc-version

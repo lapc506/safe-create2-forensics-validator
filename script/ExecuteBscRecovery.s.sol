@@ -50,7 +50,9 @@ interface IERC20 {
  *   set -a; source evidence/tx-<case>.env; set +a
  *   forge script script/ExecuteBscRecovery.s.sol \
  *     --sig "run(bytes32,bytes32,uint8)" $R $S $V \
- *     --rpc-url $BSC_RPC_URL --broadcast --private-key ...
+ *     --rpc-url $BSC_RPC_URL --broadcast --private-key $BROADCASTER_PRIVATE_KEY
+ * ($BROADCASTER_PRIVATE_KEY only pays gas; it need not be OWNER_EOA. In the
+ * Makefile it is required by the podman-execute-recovery target.)
  */
 contract ExecuteBscRecovery is Script {
     address constant BSC_USDC = 0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d;

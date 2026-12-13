@@ -244,3 +244,79 @@ fatal: mismatched algorithms: client sha1; server sha256
   checkout, más la prueba empírica de `git init` de arriba. **La verificación
   final sigue siendo el próximo run real de CI tras el push del controller:
   queda pendiente y puede requerir otra iteración. No se afirma verde.**
+
+## 11. PATH de foundryup en el runner: depende de XDG (ronda 4, run `49054286192`)
+
+El run sobre `b25fcb1` dio el job `ui` en PASS (checkout sha256, node/pnpm
+pineados, build) — la ronda 3 funcionó — pero `checks` murió en 5 s en el paso
+`foundryup --install v1.10.1` con `foundryup: command not found` (exit 127).
+
+- **Causa:** el instalador oficial (`curl -sL https://foundry.paradigm.xyz`)
+  decide el directorio con la base XDG: en su source, `BASE_DIR="${XDG_CONFIG_HOME:-$HOME}"`,
+  `FOUNDRY_DIR="${FOUNDRY_DIR:-$BASE_DIR/.foundry}"` y
+  `FOUNDRYUP_BIN_DIR="$FOUNDRY_DIR/bin"`. En el runner de GitHub
+  `XDG_CONFIG_HOME` apunta a `~/.config`, así que el binario quedó en
+  `/home/runner/.config/.foundry/bin` (el propio log del paso curl lo anuncia:
+  *installing foundryup to /home/runner/.config/.foundry/bin* y sugiere ese
+  `export PATH`), mientras el workflow registraba solo `$HOME/.foundry/bin`.
+  En local (sin XDG) el destino sí es `~/.foundry/bin`, por eso acá nunca falló.
+- **Arreglo:** en los tres jobs que instalan Foundry en el runner (`checks`,
+  `replay`, `security-audit`), el paso de PATH ahora registra **ambos**
+  directorios en `GITHUB_PATH` en un solo `run:` (`$HOME/.foundry/bin` y
+  `$HOME/.config/.foundry/bin`); que uno no exista en un entorno dado es
+  inocuo. Nada más del workflow cambió en esta parte. Verificación local:
+  `yaml.safe_load` exit 0 con ambos directorios en los tres jobs. Que
+  `foundryup` se encuentre en el runner real lo prueba el próximo run del
+  controller; no se afirma verde.
+
+## 12. Defectos de firma/execución destapados por el slice UI (ronda 4, parte B)
+
+Verificados contra la imagen pineada `foundry:v1.10.1` con clave y hash dummy
+(nunca llaves reales):
+
+1. **`cast wallet sign --offline` no existe en v1.10.1.** La forma vieja del
+   Makefile falla con `error: unexpected argument '--offline' found` (exit 2).
+   La forma vigente, `cast wallet sign --no-hash <hash> --private-key <key>`,
+   firmó el dummy y produjo `0x` + 130 hex (132 caracteres; `v` = último byte,
+   `0x1c` = 28 en la prueba). El `--help` de `cast wallet sign` en la imagen
+   documenta `--no-hash`, `--private-key` y `-i/--interactive` (prompt de la
+   llave, sin historial de shell); no lista ningún flag offline.
+2. **`cast parse-rpc-json` no existe como subcomando** en el `cast` de la
+   imagen (no aparece en su listado de comandos). Los comentarios que lo
+   citaban prescribían un pipe imposible.
+3. **`podman-execute-recovery` no pasaba `--broadcast`** (solo simulaba), pese
+   a que el encabezado de `ExecuteBscRecovery.s.sol` documenta la forma real
+   con `--broadcast --private-key`. Verificado en `forge script --help` de la
+   imagen v1.10.1: ambos flags existen.
+
+Correcciones aplicadas (solo comentarios en los scripts, sin tocar lógica):
+
+- `Makefile` `podman-sign-recovery`: se quitó el flag inexistente; queda
+  `cast wallet sign --no-hash "$(SAFE_TX_HASH)" --private-key "$(PRIVATE_KEY)"`
+  con un comentario que señala la alternativa preferida `--interactive` para
+  no dejar la llave en el historial de shell.
+- `Makefile` `podman-execute-recovery`: exige además `BROADCASTER_PRIVATE_KEY`
+  (guard con mensaje claro, sin imprimir la llave) y pasa
+  `--broadcast --private-key '$(BROADCASTER_PRIVATE_KEY)'` espejando el
+  encabezado del script. Esa llave solo paga gas: puede ser cualquier cuenta
+  fondeada, no necesita ser la owner.
+- `PrepareBscRecovery.s.sol`: los comentarios (y el string de guía que imprime
+  `run()`, solo texto) ya no citan el flag ni el pipe inexistentes; ahora
+  describen la división verificada de la firma: `0x` + 130 hex, `r` = primeros
+  64 hex tras el `0x`, `s` = siguientes 64, `v` = último byte (27/28).
+- `ExecuteBscRecovery.s.sol`: el encabezado ahora nombra
+  `$BROADCASTER_PRIVATE_KEY` como la llave de difusión/gas del Makefile.
+
+Verificación local con dummies (llave `0x…01`, hash `0xaa…aa`, firma
+`r=1…/s=1…/v=27`, destino `0x…dEaD`): `forge fmt --check` y
+`forge build --sizes` en verde (un primer `fmt --check` partió la línea larga
+del string de guía; se aplicó el wrap que pide el formateador); el guard sin
+`BROADCASTER_PRIVATE_KEY` frena el target con su mensaje antes de entrar a
+podman; y el comando completo con `--broadcast` contra BSC RPC falló **en
+simulación** con `Error: script failed: GS026` (firma dummy rechazada por el
+Safe), sin `unexpected argument` y sin broadcast real (no se creó directorio
+`broadcast/`; la llave dummy no tiene fondos). Grep residual en
+`Makefile`/`script/`: sin el flag inexistente ni el pipe inexistente.
+**Un broadcast real con fondos y una firma válida no se ejecutó ni se probó:**
+queda para la corrida real del controller/operador con la llave de difusión
+correspondiente.

@@ -77,12 +77,14 @@ podman-sign-recovery:
 	@test -n "$(SAFE_TX_HASH)" || (echo "SAFE_TX_HASH (64 hex bytes, no 0x) is required"; exit 1)
 	@test -n "$(PRIVATE_KEY)" || (echo "PRIVATE_KEY is required to sign (Owner EOA)"; exit 1)
 	@echo "Signing Safe EIP-712 tx hash locally (never leaves this machine)..."
-	cast wallet sign --offline --no-hash "$(SAFE_TX_HASH)" --private-key "$(PRIVATE_KEY)"
+	# Preferred alternative without shell history: cast wallet sign --no-hash --interactive "$(SAFE_TX_HASH)"
+	cast wallet sign --no-hash "$(SAFE_TX_HASH)" --private-key "$(PRIVATE_KEY)"
 podman-execute-recovery: podman-cache
 	@test -f "$(CASE)" || (echo "Missing $(CASE)"; exit 1)
 	@test -n "$(RECOVERY_DESTINATION)" || (echo "RECOVERY_DESTINATION is required"; exit 1)
 	@test -n "$(R)" -a -n "$(S)" -a -n "$(V)" || (echo "R, S and V (signature) are required"; exit 1)
-	$(PODMAN_RUN) "set -a; . './$(CASE)'; set +a; RECOVERY_DESTINATION='$(RECOVERY_DESTINATION)' forge script script/ExecuteBscRecovery.s.sol --sig 'run(bytes32,bytes32,uint8)' $(R) $(S) $(V) --rpc-url '$(BSC_RPC_URL)' -vvv"
+	@test -n "$(BROADCASTER_PRIVATE_KEY)" || (echo "BROADCASTER_PRIVATE_KEY is required to broadcast (any funded account that only pays gas; it need not be the owner)"; exit 1)
+	$(PODMAN_RUN) "set -a; . './$(CASE)'; set +a; RECOVERY_DESTINATION='$(RECOVERY_DESTINATION)' forge script script/ExecuteBscRecovery.s.sol --sig 'run(bytes32,bytes32,uint8)' $(R) $(S) $(V) --rpc-url '$(BSC_RPC_URL)' --broadcast --private-key '$(BROADCASTER_PRIVATE_KEY)' -vvv"
 docker-build:
 	docker build -t safe-create2-forensics-validator:foundry .
 docker-test:

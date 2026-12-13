@@ -28,9 +28,10 @@ interface IERC20 {
  *   forge script script/PrepareBscRecovery.s.sol \
  *     --rpc-url $BSC_RPC_URL -vvv
  *
- * Then sign the printed safeTxHash offline:
- *   cast wallet sign --offline --no-hash $SAFE_TX_HASH \
- *     --private-key ... | cast parse-rpc-json
+ * Then sign the printed safeTxHash (locally; this script never touches a key):
+ *   cast wallet sign --no-hash $SAFE_TX_HASH --private-key ...
+ * The signature is 0x + 130 hex chars: r = first 64 hex after the 0x,
+ * s = next 64 hex, v = last byte (27/28). Split it manually into R, S, V.
  */
 contract PrepareBscRecovery is Script {
     // CASE-SENSITIVE (EIP-55 checksum).
@@ -79,7 +80,9 @@ contract PrepareBscRecovery is Script {
         console2.log("=== EIP-712 safeTxHash to sign (64 hex bytes, no 0x) ===");
         console2.logBytes32(txHash);
         console2.log("");
-        console2.log("Sign with: cast wallet sign --offline --no-hash <hash> --private-key ...");
+        console2.log(
+            "Sign with: cast wallet sign --no-hash <hash> --private-key ... (signature 0x + 130 hex: r = first 64 hex, s = next 64, v = last byte)"
+        );
     }
 
     function safeTxHash(
