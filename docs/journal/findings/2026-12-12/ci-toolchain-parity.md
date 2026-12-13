@@ -357,3 +357,43 @@ firmaría, ejecutaría el target "con éxito" y los fondos no se moverían.
   válida de la owner y cuenta fondeada del operador, fuera de esta ronda):
   queda como verificación del operador, junto con releer el nonce/balance en
   la UI paso 5.
+
+## 14. Python 3.14.4 no existe para Ubuntu 26.04: paridad por línea 3.14 (ronda 6)
+
+El run real `49054744821` (sobre `3fc03e2`) dio `checks`, `replay`,
+`docker-build` y `ui` en PASS, pero `security-audit` murió en 5 s en
+`actions/setup-python@v5`: `The version '3.14.4' with architecture 'x64' was
+not found for Ubuntu 26.04.` El runner `ubuntu-latest` hoy resuelve a Ubuntu
+26.04 (imagen `ubuntu-26.04`).
+
+- **Evidencia del manifest actual** de `actions/python-versions`
+  (descargado en esta ronda):
+  - **Q1 — builds 3.14.x para linux 26.04 x64:** existen para **3.14.6,
+    3.14.7, 3.14.8, 3.14.9, 3.14.10 y 3.14.11** (incluido el `…-x64.tar.gz` sin
+    freethreaded que usa setup-python con `freethreaded: false`). Ninguna
+    versión 3.14.x anterior a 3.14.6 tiene build 26.04.
+  - **Q2 — build exacto 3.14.4:** solo `linux-22.04-x64` y `linux-24.04-x64`
+    (más sus variantes arm64/freethreaded). No hay 3.14.4 para 26.04.
+- **Nota correctiva sobre §2 (sin reescribirla):** la afirmación de la ronda 1
+  («3.14.4 exacto existe en el manifest, sin varianza residual de parche») era
+  correcta para 22.04/24.04, que era lo que el manifest ofrecía entonces para
+  linux x64; en el contexto del runner actual (Ubuntu 26.04) **ya no es
+  cierta**: el parche exacto 3.14.4 no se puede resolver ahí.
+- **Mecanismo aplicado (uno solo):** `python-version: '3.14'` **solo** en el
+  job `security-audit`. Como 26.04 sí tiene builds de la línea, setup-python
+  resuelve la última 3.14.x disponible para esa plataforma (hoy 3.14.11 según
+  el orden del manifest; la resuelta queda registrada en el log del propio
+  paso de setup-python para contrastarla con el 3.14.4 local).
+  Alternativa descartada: fijar `runs-on: ubuntu-24.04` solo en ese job
+  habría conservado el 3.14.4 exacto, pero a costa de una imagen de runner
+  mixta en el workflow; la regla de esta ronda era usar la línea 3.14 cuando
+  26.04 ofrece builds de la línea.
+- **Varianza de paridad resultante, declarada con precisión:** la paridad de
+  Python CI/local pasa de **parche exacto (3.14.4 = 3.14.4)** a **línea menor
+  exacta (3.14.x en ambos lados) con varianza de parche**: local es 3.14.4 y
+  CI resuelve la última 3.14.x con build para su runner (hoy 3.14.11 en
+  26.04), flotante dentro de la línea según el manifest. **No se afirma
+  "3.14.4 exacto" para CI.** El resto de pines no cambió (slither 0.11.6,
+  foundryup v1.10.1, node/pnpm). Verificación local: `yaml.safe_load` exit 0 y
+  diff acotado a esa única línea del job. Que setup-python resuelva en el
+  runner y que pipx instale slither==0.11.6 solo lo prueba el próximo run real.
