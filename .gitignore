@@ -7,3 +7,9 @@ broadcast/
 
 # Soldeer
 /dependencies
+
+# Frontend (app/)
+app/node_modules
+app/dist
+app/tsconfig.tsbuildinfo
+
