@@ -24,4 +24,15 @@ export default defineConfig({
       },
     },
   },
+  // Same proxy for `pnpm preview` of a production build (dogfood sin dev server).
+  preview: {
+    port: 4173,
+    proxy: {
+      '/rpc': {
+        target: 'https://bsc-dataseed.binance.org',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/rpc/, ''),
+      },
+    },
+  },
 });
