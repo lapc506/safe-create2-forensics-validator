@@ -1,5 +1,20 @@
 cache/
 out/
 lib/
+security-audit.log
 .env
 broadcast/
+
+
+# Soldeer
+/dependencies
+/contracts/dependencies
+
+# Frontend (app/)
+app/node_modules
+app/dist
+app/tsconfig.tsbuildinfo
+
+# External reference papers (downloaded locally; cite by URL instead)
+/docs/2509.23824v2.pdf
+

@@ -1,0 +1,18 @@
+[profile.default]
+src = "core/entities"
+script = "adapters/driving/cli"
+test = "test"
+libs = ["dependencies"]
+
+auto_detect_solc = true
+optimizer = false
+evm_version = "istanbul"
+
+[soldeer]
+remappings_generate = true
+remappings_regenerate = false
+remappings_version = false
+remappings_location = "txt"
+
+[dependencies]
+forge-std = "1.17.0"
