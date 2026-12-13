@@ -1,6 +1,6 @@
 # Evidencia — ci-fixloop3 + cast fixes (ronda 4)
 
-- **Contrato:** `/tmp/opencode/bsc-recovery-orchestration/subordinate-ci-fixloop3.md`
+- **Contrato:** `subordinate-ci-fixloop3.md`
 - **Regla:** sin commit, sin push, sin tocar `app/**`. Al entrar: HEAD `b25fcb1`,
   working tree limpio salvo el PDF untracked (`fixloop3-git-before.log`).
 - **StS residual preexistente** en otros targets del Makefile: se registra en §5

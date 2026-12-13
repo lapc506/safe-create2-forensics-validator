@@ -1,6 +1,6 @@
 # Evidencia — security-audit python en runner (ronda 6)
 
-- **Contrato:** `/tmp/opencode/bsc-recovery-orchestration/subordinate-ci-fixloop5.md`
+- **Contrato:** `subordinate-ci-fixloop5.md`
 - **Regla:** sin commit, sin push, sin tocar `app/**` (ui-wizard ronda 2 en curso;
   al entrar había mods suyas en `app/README.md` y `app/src/components/RecoveryPanel.tsx`,
   `fixloop5-git-before.log` — intactos, no son de esta ronda).

@@ -1,6 +1,6 @@
 # Evidencia — Execute broadcast logic (ronda 5)
 
-- **Contrato:** `/tmp/opencode/bsc-recovery-orchestration/subordinate-ci-fixloop4.md`
+- **Contrato:** `subordinate-ci-fixloop4.md`
 - **Regla:** sin commit, sin push. Al entrar: HEAD `a6624a4`, limpio salvo el PDF
   untracked (`fixloop4-git-before.log`). Solo toqué los 2 archivos en scope.
 

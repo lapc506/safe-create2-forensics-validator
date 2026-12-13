@@ -1,6 +1,6 @@
 # Evidencia — ci-fixloop2 (ronda 3)
 
-- **Contrato:** `/tmp/opencode/bsc-recovery-orchestration/subordinate-ci-fixloop2.md`
+- **Contrato:** `subordinate-ci-fixloop2.md`
 - **Regla:** sin commit, sin push, sin tocar `app/**`. Verificador final = próximo run real del controller.
 - **Estado al entrar:** HEAD `0dcbc5e`, `git rev-parse --show-object-format` = `sha256`,
   git 2.53.0; `app/**` con modificaciones del worker ui-wizard intactas

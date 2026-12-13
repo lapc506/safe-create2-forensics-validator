@@ -5,7 +5,7 @@
   (wizard commiteado antes como `beda501`; flujo corregido en `a6624a4` + `3fc03e2`).
 - Baseline limpia salvo `?? docs/2509.23824v2.pdf` (preexistente, no tocado).
 - NO se commiteó ni se pusheó. Contrato ejecutado:
-  `/tmp/opencode/bsc-recovery-orchestration/subordinate-ui-followup.md`.
+  `subordinate-ui-followup.md`.
 - Alcance respetado: solo textos/plantillas en `app/src/components/RecoveryPanel.tsx` +
   `app/README.md` (repetía lo viejo). Sin cambios de lógica de wallet/lecturas/stepper,
   sin tocar Makefile/scripts/CI, sin dependencias nuevas, sin inputs de llaves.

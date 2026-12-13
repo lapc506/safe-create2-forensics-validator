@@ -1,7 +1,7 @@
 # Evidencia — ci-fixloop (ronda 2)
 
 - **Repo/rama:** `safe-create2-forensics-validator` @ `feat/bsc-recovery-real-flow`, HEAD `9e86ec2`
-- **Contrato:** `/tmp/opencode/bsc-recovery-orchestration/subordinate-ci-fixloop.md`
+- **Contrato:** `subordinate-ci-fixloop.md`
 - **Regla:** sin commit, sin push. Verificador final = próximo run real de CI tras el push del controller.
 - **Coexistencia:** el worker `ui-wizard` está editando `app/**` en este checkout
   (`app/README.md`, `app/src/chain.ts`, `app/src/components/RecoveryPanel.tsx`

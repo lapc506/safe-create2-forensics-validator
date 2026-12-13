@@ -2,11 +2,10 @@
 
 - **Fecha:** 2026-12-12
 - **Casos:** paridad de toolchain CI/local, wizard UI con firma local, defectos del flujo real de recuperación BSC, convenciones Solidity/BSC en better-toolkits.
-- **Origen:** los workers TUI (herdr) escribieron su evidencia en
-  `/tmp/opencode/bsc-recovery-orchestration/evidence-*.md` (fuera de git: no
-  sobrevive ni audita). Este finding las versiona verbatim en el journal y ata
-  cada archivo a sus commits y a su verificación. El ledger de orquestación
-  (`progress.md` en el mismo directorio efímero) queda resumido aquí.
+- **Origen:** rondas de workers TUI (herdr) sobre los slices ci-toolchain,
+  ui-wizard, btk-solidity y btk-dogfood. Sus evidencias se versionan verbatim
+  en este journal; este finding ata cada archivo a sus commits y a su
+  verificación, y resume el ledger de la orquestación.
 
 ---
 

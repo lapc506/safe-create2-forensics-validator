@@ -2,8 +2,8 @@
 
 - **Repo:** `/home/kvttvrsis/Documentos/GitHub/lapc506/safe-create2-forensics-validator`
 - **Rama:** `feat/bsc-recovery-real-flow` (sin cambio de rama, sin commit, sin push)
-- **Contrato:** `/tmp/opencode/bsc-recovery-orchestration/subordinate-ci-toolchain.md`
-- **Logs:** `/tmp/opencode/bsc-recovery-orchestration/logs-ci/`
+- **Contrato:** `subordinate-ci-toolchain.md`
+- **Logs:** `logs-ci/`
 - **Invariante:** Given los mismos lockfiles y versiones pineadas en local y en CI, Then
   `forge fmt --check`, `forge build`, los tests unit/fuzz, el replay BSC y el audit
   Slither producen el mismo veredicto pass/fail en ambos lados.

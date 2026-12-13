@@ -149,7 +149,7 @@ Follow-up fuera de scope: corregir `PrepareBscRecovery.s.sol:32-33,82` y `Makefi
 
 ## Verificación obligatoria (comandos + resultados; regla StS: toda salida capturada a logs, sin /dev/null)
 
-Logs en `/tmp/opencode/bsc-recovery-orchestration/logs-ui/`:
+Logs en `logs-ui/`:
 
 | Log | Comando | Resultado |
 |---|---|---|
