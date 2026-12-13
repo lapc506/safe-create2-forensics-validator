@@ -16,7 +16,8 @@ PODMAN_RUN := $(PODMAN) run --rm --userns=keep-id -v "$$(pwd):/workspace" -v "$(
 
 .PHONY: install fmt fmt-check build test test-v snapshot coverage clean ci \
 	docker-build docker-test podman-cache podman-install podman-build podman-test \
-	podman-validate-case podman-simulate-bsc-fork anvil anvil-fork validate-case
+	podman-validate-case podman-simulate-bsc-fork anvil anvil-fork validate-case \
+	podman-prepare-recovery podman-sign-recovery podman-execute-recovery
 
 install:
 	$(FORGE) soldeer install
@@ -60,6 +61,20 @@ podman-validate-case: podman-cache
 podman-simulate-bsc-fork: podman-cache
 	@test -f "$(CASE)" || (echo "Missing $(CASE)"; exit 1)
 	$(PODMAN_RUN) "set -a; . './$(CASE)'; set +a; anvil --host 127.0.0.1 --port 8545 --fork-url '$(BSC_RPC_URL)' >/tmp/anvil.log 2>&1 & ANVIL_PID=\$$!; trap 'kill \$$ANVIL_PID 2>/dev/null || true' EXIT; for i in \$$(seq 1 30); do cast block-number --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1 && break; sleep 1; done; forge script script/SimulateBscRecovery.s.sol --rpc-url http://127.0.0.1:8545 -vvv"
+podman-prepare-recovery: podman-cache
+	@test -f "$(CASE)" || (echo "Missing $(CASE)"; exit 1)
+	@test -n "$(RECOVERY_DESTINATION)" || (echo "RECOVERY_DESTINATION is required"; exit 1)
+	$(PODMAN_RUN) "set -a; . './$(CASE)'; set +a; RECOVERY_DESTINATION='$(RECOVERY_DESTINATION)' forge script script/PrepareBscRecovery.s.sol --rpc-url '$(BSC_RPC_URL)' -vvv"
+podman-sign-recovery:
+	@test -n "$(SAFE_TX_HASH)" || (echo "SAFE_TX_HASH (64 hex bytes, no 0x) is required"; exit 1)
+	@test -n "$(PRIVATE_KEY)" || (echo "PRIVATE_KEY is required to sign (Owner EOA)"; exit 1)
+	@echo "Signing Safe EIP-712 tx hash locally (never leaves this machine)..."
+	cast wallet sign --offline --no-hash "$(SAFE_TX_HASH)" --private-key "$(PRIVATE_KEY)"
+podman-execute-recovery: podman-cache
+	@test -f "$(CASE)" || (echo "Missing $(CASE)"; exit 1)
+	@test -n "$(RECOVERY_DESTINATION)" || (echo "RECOVERY_DESTINATION is required"; exit 1)
+	@test -n "$(R)" -a -n "$(S)" -a -n "$(V)" || (echo "R, S and V (signature) are required"; exit 1)
+	$(PODMAN_RUN) "set -a; . './$(CASE)'; set +a; RECOVERY_DESTINATION='$(RECOVERY_DESTINATION)' forge script script/ExecuteBscRecovery.s.sol --sig 'run(bytes32,bytes32,uint8)' $(R) $(S) $(V) --rpc-url '$(BSC_RPC_URL)' -vvv"
 docker-build:
 	docker build -t safe-create2-forensics-validator:foundry .
 docker-test:
