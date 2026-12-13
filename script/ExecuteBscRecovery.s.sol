@@ -75,18 +75,19 @@ contract ExecuteBscRecovery is Script {
         bytes memory transferCalldata = abi.encodeWithSelector(IERC20.transfer.selector, destination, balance);
         bytes memory sig = abi.encodePacked(r, s, v);
 
-        bool ok = IGnosisSafe(expectedProxy).execTransaction(
-            BSC_USDC,
-            0,
-            transferCalldata,
-            0, // operation: Call
-            0,
-            0,
-            0,
-            address(0),
-            payable(address(0)),
-            sig
-        );
+        bool ok = IGnosisSafe(expectedProxy)
+            .execTransaction(
+                BSC_USDC,
+                0,
+                transferCalldata,
+                0, // operation: Call
+                0,
+                0,
+                0,
+                address(0),
+                payable(address(0)),
+                sig
+            );
         require(ok, "Safe execTransaction failed");
         require(IERC20(BSC_USDC).balanceOf(expectedProxy) == 0, "Proxy not swept");
 

@@ -38,14 +38,12 @@ contract PrepareBscRecovery is Script {
     address constant DEFAULT_SIM_DEST = 0x000000000000000000000000000000000000dEaD;
 
     // Safe v1.3.0 EIP-712 domain (verifyingContract = the Safe proxy address).
-    bytes32 constant DOMAIN_SEPARATOR_TYPEHASH =
-        keccak256("EIP712Domain(uint256 chainId,address verifyingContract)");
+    bytes32 constant DOMAIN_SEPARATOR_TYPEHASH = keccak256("EIP712Domain(uint256 chainId,address verifyingContract)");
     // SafeTx typehash (Safe v1.3.0).
-    bytes32 constant SAFE_TX_TYPEHASH =
-        keccak256(
-            "SafeTx(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,"
-            "uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,uint256 nonce)"
-        );
+    bytes32 constant SAFE_TX_TYPEHASH = keccak256(
+        "SafeTx(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,"
+        "uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,uint256 nonce)"
+    );
 
     function run() external view {
         address expectedProxy = vm.envAddress("EXPECTED_PROXY");
@@ -96,8 +94,7 @@ contract PrepareBscRecovery is Script {
         address payable refundReceiver,
         uint256 nonce
     ) internal view returns (bytes32) {
-        bytes32 domainSeparator =
-            keccak256(abi.encode(DOMAIN_SEPARATOR_TYPEHASH, block.chainid, safe));
+        bytes32 domainSeparator = keccak256(abi.encode(DOMAIN_SEPARATOR_TYPEHASH, block.chainid, safe));
         bytes32 structHash = keccak256(
             abi.encode(
                 SAFE_TX_TYPEHASH,

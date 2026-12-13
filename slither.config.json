@@ -1,0 +1,9 @@
+{
+  "filter_paths": "dependencies|lib|cache|out|test",
+  "exclude_dependencies": true,
+  "exclude_informational": false,
+  "exclude_low": false,
+  "exclude_medium": false,
+  "exclude_high": false,
+  "exclude_optimization": false
+}
