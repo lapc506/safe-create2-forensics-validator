@@ -12,7 +12,7 @@ Stack: **Vite + React + TypeScript + Material UI (MUI) + ethers v6**.
 | **Caso** | Parámetros del caso forense (TX origen, dirección predicha, factory, singleton, owner, salt nonce). |
 | **Estado on-chain** | Lectura en vivo desde BSC: saldo USDC retenido, tamaño de bytecode del proxy (0 bytes = sin desplegar). |
 | **Verificación CREATE2** | Recalcula `salt`, `initCodeHash` y la dirección predicha (EIP-1014) y la compara contra `evidence/*.env`. |
-| **Recuperación** | Stepper del flujo de recuperación (desplegar proxy → verificar Safe → preparar `execTransaction` → firmar/ejecutar). |
+| **Recuperación** | Wizard paso a paso: wallet solo lectura → verificación on-chain BSC (código, `VERSION`, owners, threshold, nonce, saldo USDC) → preparación con destino validado (checksum) → firma **local** con `cast` en tu terminal (la clave nunca entra al navegador; la UI solo arma comandos y divide la firma en r/s/v) → verificación on-chain contra baseline (nonce +1, proxy en 0, destino acreditado). |
 
 ## Cómo ejecutar
 
@@ -50,5 +50,10 @@ node -e "console.log('usa la UI o script/ValidateSafeProxy.s.sol para validar')"
 ## Nota de seguridad
 
 Esta UI es una **demostración de validación forense**. No tiene llaves privadas, no firma ni
-broadcastea transacciones por sí sola. La recuperación real requiere que el propietario
-(`OWNER_EOA`) firme y ejecute la `execTransaction` (ver `script/SimulateBscRecovery.s.sol`).
+broadcastea transacciones por sí sola, y no acepta claves en ningún formulario.
+La recuperación real requiere que el propietario (`OWNER_EOA`) prepare y firme la
+`execTransaction` en <b>su terminal local</b> (`script/PrepareBscRecovery.s.sol` +
+`cast wallet sign --no-hash …`; ver `script/ExecuteBscRecovery.s.sol` para la ejecución).
+Ojo con dos discrepancias documentadas en la propia UI (paso 4): la imagen Foundry v1.10.1
+fijada rechaza el flag histórico `--offline` que citan scripts/Makefile, y el target
+`podman-execute-recovery` actual no pasa `--broadcast`.
