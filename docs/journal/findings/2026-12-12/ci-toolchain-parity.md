@@ -320,3 +320,40 @@ Safe), sin `unexpected argument` y sin broadcast real (no se creó directorio
 **Un broadcast real con fondos y una firma válida no se ejecutó ni se probó:**
 queda para la corrida real del controller/operador con la llave de difusión
 correspondiente.
+
+## 13. El flag `--broadcast` de la CLI no bastaba: bloque `startBroadcast` en el script (ronda 5)
+
+Confirmado leyendo el script: `run()` nunca llamaba `vm.startBroadcast()`.
+En Foundry, `forge script --broadcast` solo transmite las transacciones
+enviadas dentro de un bloque `startBroadcast`/`stopBroadcast`; sin ese bloque
+todo corre en simulación y nada sale a la red. La ronda 4 dejó el comando
+correcto en el Makefile, pero el flujo real habría quedado mudo: el operador
+firmaría, ejecutaría el target "con éxito" y los fondos no se moverían.
+
+- **Firma verificada en el forge-std fijado** (`dependencies/forge-std-1.17.0`):
+  `src/Vm.sol:1505` declara `function startBroadcast() external;` (sin
+  argumentos; la cuenta la aporta la CLI) y `src/Vm.sol:1516`,
+  `function stopBroadcast() external;`.
+- **Cambio (solo `ExecuteBscRecovery.s.sol`, sin tocar firma/destino/montos ni
+  la interfaz `run(r,s,v)`):** un único bloque `vm.startBroadcast()` /
+  `vm.stopBroadcast()` sin argumentos cubre el deploy condicional
+  `createProxyWithNonce` y la llamada `execTransaction` (las lecturas
+  intermedias `code.length`/`balanceOf` y los cómputos puros quedan dentro: es
+  la forma más clara, un solo par de fronteras auditable). Todos los `require`
+  de sanidad y el log final de nonce quedaron **fuera**, después del
+  `stopBroadcast()`. El script no lee ninguna llave ni variable de llave; la
+  cuenta de difusión sigue llegando por `--private-key` de la CLI (Makefile),
+  y el encabezado ahora lo dice explícitamente.
+- **Evidencia dry (solo dummies, sin fondos; `r=s=0x…01`, `v=27`, destino
+  `0x…dEaD`, RPC BSC):** `forge fmt --check`, `forge build --sizes` y
+  `forge test` sin replay en verde (10 tests). En modo simulación (sin
+  `--broadcast`) el trace muestra `VM::startBroadcast()`, el deploy simulado,
+  el `balanceOf` con los fondos atrapados y la llegada a `execTransaction`,
+  donde aborta con `GS026` — la lógica de negocio no cambió. Con
+  `--broadcast --private-key <dummy>` vía el target del Makefile, el mismo
+  recorrido aborta en la fase de simulación **antes de transmitir**: sin
+  `unexpected argument`, sin señales de envío en el log y sin directorio
+  `broadcast/` creado. **La transmisión real no se ejecutó** (exige firma
+  válida de la owner y cuenta fondeada del operador, fuera de esta ronda):
+  queda como verificación del operador, junto con releer el nonce/balance en
+  la UI paso 5.

@@ -53,6 +53,11 @@ interface IERC20 {
  *     --rpc-url $BSC_RPC_URL --broadcast --private-key $BROADCASTER_PRIVATE_KEY
  * ($BROADCASTER_PRIVATE_KEY only pays gas; it need not be OWNER_EOA. In the
  * Makefile it is required by the podman-execute-recovery target.)
+ *
+ * The script opens the broadcast block itself (vm.startBroadcast() /
+ * vm.stopBroadcast(), no arguments): only the calls inside that block are
+ * transmitted. The broadcaster key never enters the script; it comes from
+ * the CLI (--private-key $BROADCASTER_PRIVATE_KEY, see Makefile).
  */
 contract ExecuteBscRecovery is Script {
     address constant BSC_USDC = 0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d;
@@ -65,14 +70,18 @@ contract ExecuteBscRecovery is Script {
         bytes memory initializer = vm.envBytes("INITIALIZER");
         address destination = vm.envAddress("RECOVERY_DESTINATION");
 
+        // One broadcast block covers both state-changing calls (conditional
+        // deploy + execTransaction); the broadcaster account comes from the
+        // CLI (--private-key), never from this script. Sanity requires and the
+        // final log run after stopBroadcast, outside the block.
+        vm.startBroadcast();
+
         // If proxy not deployed yet, deploy it (permissionless).
         if (expectedProxy.code.length == 0) {
             ISafeProxyFactory(factory).createProxyWithNonce(singleton, initializer, saltNonce);
-            require(expectedProxy.code.length > 0, "Deploy failed");
         }
 
         uint256 balance = IERC20(BSC_USDC).balanceOf(expectedProxy);
-        require(balance > 0, "No USDC balance");
 
         bytes memory transferCalldata = abi.encodeWithSelector(IERC20.transfer.selector, destination, balance);
         bytes memory sig = abi.encodePacked(r, s, v);
@@ -90,6 +99,11 @@ contract ExecuteBscRecovery is Script {
                 payable(address(0)),
                 sig
             );
+
+        vm.stopBroadcast();
+
+        require(expectedProxy.code.length > 0, "Deploy failed");
+        require(balance > 0, "No USDC balance");
         require(ok, "Safe execTransaction failed");
         require(IERC20(BSC_USDC).balanceOf(expectedProxy) == 0, "Proxy not swept");
 
