@@ -2,39 +2,10 @@
 pragma solidity ^0.8.20;
 
 import "forge-std/Script.sol";
-
-interface ISafeProxyFactory {
-    function createProxyWithNonce(address _singleton, bytes memory initializer, uint256 saltNonce)
-        external
-        returns (address proxy);
-}
-
-interface IGnosisSafe {
-    function getOwners() external view returns (address[] memory);
-    function getThreshold() external view returns (uint256);
-    function nonce() external view returns (uint256);
-    function VERSION() external view returns (string memory);
-    function execTransaction(
-        address to,
-        uint256 value,
-        bytes calldata data,
-        uint8 operation,
-        uint256 safeTxGas,
-        uint256 baseGas,
-        uint256 gasPrice,
-        address gasToken,
-        address payable refundReceiver,
-        bytes memory signatures
-    ) external payable returns (bool success);
-}
-
-interface IERC20 {
-    function balanceOf(address account) external view returns (uint256);
-    function transfer(address to, uint256 amount) external returns (bool);
-}
+import {IERC20, IGnosisSafe, ISafeProxyFactory} from "../../../ports/driven/chain/ISafeChain.sol";
 
 /**
- * Local Anvil BSC fork simulation script.
+ * Driving adapter (CLI entrypoint): local Anvil BSC fork simulation.
  * NEVER run with --broadcast against BSC Mainnet.
  *
  * Simulates:
@@ -42,6 +13,11 @@ interface IERC20 {
  * 2. Permissionless deployment of SafeProxy v1.3.0 via SafeProxyFactory.createProxyWithNonce.
  * 3. Safe owner & threshold verification (owner == 0x6Cc5...0056, threshold == 1).
  * 4. Impersonated execTransaction by owner (pre-validated v=1 signature) transferring all USDC to RECOVERY_DESTINATION.
+ *
+ * No use-case is extracted for this adapter: it is a fork test driver
+ * whose steps are inseparable from Script cheatcodes (deal/prank on a
+ * local Anvil fork). It drives the chain port directly, as any driving
+ * adapter may; the production flow lives in PrepareRecovery/ExecuteRecovery.
  */
 contract SimulateBscRecovery is Script {
     // CASE-SENSITIVE (EIP-55 checksum): Solidity >=0.8 requires exact mixed-case checksum on address literals.

@@ -2,36 +2,7 @@
 pragma solidity ^0.8.20;
 
 import "forge-std/Test.sol";
-
-interface ISafeProxyFactory {
-    function createProxyWithNonce(address _singleton, bytes memory initializer, uint256 saltNonce)
-        external
-        returns (address proxy);
-}
-
-interface IGnosisSafe {
-    function getOwners() external view returns (address[] memory);
-    function getThreshold() external view returns (uint256);
-    function nonce() external view returns (uint256);
-    function VERSION() external view returns (string memory);
-    function execTransaction(
-        address to,
-        uint256 value,
-        bytes calldata data,
-        uint8 operation,
-        uint256 safeTxGas,
-        uint256 baseGas,
-        uint256 gasPrice,
-        address gasToken,
-        address payable refundReceiver,
-        bytes memory signatures
-    ) external payable returns (bool success);
-}
-
-interface IERC20 {
-    function balanceOf(address account) external view returns (uint256);
-    function transfer(address to, uint256 amount) external returns (bool);
-}
+import {IERC20, IGnosisSafe, ISafeProxyFactory} from "../ports/driven/chain/ISafeChain.sol";
 
 /**
  * On-chain replay test (fork of BNB Smart Chain).

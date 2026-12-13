@@ -8,6 +8,7 @@ broadcast/
 
 # Soldeer
 /dependencies
+/contracts/dependencies
 
 # Frontend (app/)
 app/node_modules

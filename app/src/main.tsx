@@ -2,6 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import App from './App';
+import { configureChainPort } from './ports/chain';
+import { ethersChainPort } from './adapters/driven/chain/ethersChain';
+
+// Composition root: wire the driven ethers adapter into the chain port
+// before the driving UI renders.
+configureChainPort(ethersChainPort);
 
 const theme = createTheme({
   palette: {

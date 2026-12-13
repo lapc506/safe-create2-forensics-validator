@@ -2,28 +2,17 @@
 pragma solidity ^0.8.20;
 
 import "forge-std/Script.sol";
-
-interface ISafeProxyFactory130 {
-    function proxyCreationCode() external pure returns (bytes memory);
-}
-
-interface ISafeCreate2Validator {
-    function SAFE_PROXY_FACTORY_V1_3_0() external view returns (address);
-
-    function predictSafeProxy(
-        bytes memory proxyCreationCode,
-        address singleton,
-        bytes memory initializer,
-        uint256 saltNonce
-    ) external pure returns (address predicted, bytes32 salt, bytes32 initCodeHash);
-}
+import {ISafeCreate2Validator, ValidateCase} from "../../../core/use-cases/ValidateCase.sol";
 
 /**
- * Read-only validation script. It does not broadcast transactions.
+ * Driving adapter (CLI entrypoint). Read-only validation script. It does
+ * not broadcast transactions.
  *
- * Deploys the Solidity 0.7.6 SafeCreate2Validator bytecode via deployCode so
- * src/SafeCreate2Validator.sol keeps its exact 0.7.6 compiler settings while
- * forge-std 1.17.0 compiles under 0.8.x.
+ * Deploys the Solidity 0.7.6 SafeCreate2Validator bytecode via deployCode
+ * so contracts/core/entities/SafeCreate2Validator.sol keeps its exact
+ * 0.7.6 compiler settings while forge-std 1.17.0 compiles under 0.8.x.
+ * Env access, logging and final requires live here; the verification
+ * itself is delegated to the ValidateCase use-case.
  */
 contract ValidateSafeProxy is Script {
     function run() external {
@@ -36,10 +25,8 @@ contract ValidateSafeProxy is Script {
         uint256 saltNonce = vm.envUint("SALT_NONCE");
         bytes memory initializer = vm.envBytes("INITIALIZER");
 
-        bytes memory proxyCreationCode = ISafeProxyFactory130(factory).proxyCreationCode();
-
         (address predicted, bytes32 salt, bytes32 initCodeHash) =
-            validator.predictSafeProxy(proxyCreationCode, singleton, initializer, saltNonce);
+            ValidateCase.verify(validator, factory, singleton, initializer, saltNonce);
 
         console2.log("Factory:", factory);
         console2.log("Singleton:", singleton);

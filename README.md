@@ -41,10 +41,12 @@ The validator therefore uses the factory's own `proxyCreationCode()` result. Thi
 
 ## Run
 
-Install Foundry and dependencies, then:
+Install Foundry and dependencies, then (the Foundry project lives in the
+`contracts/` bounded context):
 
 ```bash
-forge install
+cd contracts
+forge soldeer install
 forge test -vvv
 ```
 
@@ -58,8 +60,39 @@ export EXPECTED_PROXY="0x..."
 export SALT_NONCE="0"
 export INITIALIZER="0x..."
 
-forge script script/ValidateSafeProxy.s.sol --rpc-url "$RPC_URL"
+cd contracts
+forge script adapters/driving/cli/ValidateSafeProxy.s.sol --rpc-url "$RPC_URL"
 ```
+
+From the repo root you can also use the `Makefile` targets (`make ci`,
+`make podman-test`, `make podman-prepare-recovery`, `make security-audit`, …),
+which enter `contracts/` internally.
+
+## Architecture (Clean Architecture + Hexagonal)
+
+Monorepo with two bounded contexts; dependencies point inward
+(adapters → ports/use-cases → entities):
+
+```text
+contracts/                        # on-chain bounded context (Foundry)
+  foundry.toml                    # soldeer deps under contracts/
+  core/entities/                  # pure domain (solc 0.7.6, no imports)
+  core/use-cases/                 # PrepareRecovery / ExecuteRecovery / ValidateCase
+  ports/driven/chain/             # ISafeChain.sol port (factory, Safe, ERC20)
+  adapters/driving/cli/           # thin forge-script entrypoints (broadcast lives here)
+  test/                           # forge tests
+app/src/
+  core/entities/                  # case constants (pure domain of the UI)
+  core/use-cases/                 # recoveryFlow.ts (pure, no ethers/React)
+  ports/                          # chain.ts port consumed by the UI
+  adapters/driven/chain/          # ethersChain.ts (only ethers importer)
+  adapters/driving/ui/            # thin React panels
+  main.tsx / App.tsx              # composition root (wires the port)
+```
+
+`core/` never imports `ports/`/`adapters/` at the entity level, use-cases
+import entities and ports only (never adapters), and the driving UI never
+imports ethers directly (only via the chain port).
 
 No private key is required by the validation script.
 

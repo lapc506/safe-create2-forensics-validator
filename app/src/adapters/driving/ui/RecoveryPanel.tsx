@@ -5,12 +5,13 @@ import {
 } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { ethers } from 'ethers';
-import { CASE } from '../case';
-import { fetchSafeOnChainState, formatUnits } from '../chain';
-import type { SafeOnChainState } from '../chain';
-
-const BSC_PUBLIC_RPC = 'https://bsc-dataseed.binance.org';
+import { CASE } from '../../../core/entities/case';
+import { BSC_PUBLIC_RPC, chainPort } from '../../../ports/chain';
+import type { SafeOnChainState } from '../../../ports/chain';
+import {
+  buildRecoveryCommands, evaluateStep5Checks, normalizeSafeTxHash, parseSignature, validateDestination,
+} from '../../../core/use-cases/recoveryFlow';
+import type { RecoveryBaseline } from '../../../core/use-cases/recoveryFlow';
 
 const stepLabels = [
   'Wallet (solo lectura)',
@@ -59,16 +60,6 @@ function DataLine({ label, children }: { label: string; children: React.ReactNod
   );
 }
 
-type Eip1193Like = {
-  request: (args: { method: string; params?: unknown }) => Promise<unknown>;
-  on?: (event: string, handler: () => void) => void;
-  removeListener?: (event: string, handler: () => void) => void;
-};
-
-function injectedProvider(): Eip1193Like | undefined {
-  return (window as unknown as { ethereum?: Eip1193Like }).ethereum;
-}
-
 interface WalletState {
   status: 'unknown' | 'none' | 'disconnected' | 'connected' | 'error';
   account?: string;
@@ -76,71 +67,35 @@ interface WalletState {
   error?: string;
 }
 
-interface Baseline {
-  nonce: bigint | null;
-  proxyBalanceWei: bigint;
-  destBalanceWei: bigint | null;
-  dest: string | null;
-}
-
-function parseSignature(raw: string): { r: string; s: string; v: number } | { error: string } | null {
-  const t = raw.trim();
-  if (!t) return null;
-  if (!/^0x[0-9a-fA-F]{130}$/.test(t)) {
-    return { error: 'La firma debe ser 0x + 130 caracteres hex (65 bytes: r + s + v). No pegues aquí tu clave privada.' };
-  }
-  const hex = t.slice(2).toLowerCase();
-  const v = parseInt(hex.slice(128, 130), 16);
-  if (v !== 27 && v !== 28) {
-    return { error: `El último byte (v) es ${v}; una firma ECDSA de cast termina en 27 o 28. Revisá la salida de cast.` };
-  }
-  return { r: `0x${hex.slice(0, 64)}`, s: `0x${hex.slice(64, 128)}`, v };
-}
-
 export default function RecoveryPanel() {
   const [activeStep, setActiveStep] = useState(0);
   const [wallet, setWallet] = useState<WalletState>({ status: 'unknown' });
   const [walletBusy, setWalletBusy] = useState(false);
-  const [walletProvider, setWalletProvider] = useState<ethers.BrowserProvider | null>(null);
+  const [walletProvider, setWalletProvider] = useState<unknown | null>(null);
 
   const [chainState, setChainState] = useState<SafeOnChainState | null>(null);
   const [chainLoading, setChainLoading] = useState(false);
   const [chainError, setChainError] = useState<string | null>(null);
-  const [baseline, setBaseline] = useState<Baseline | null>(null);
+  const [baseline, setBaseline] = useState<RecoveryBaseline | null>(null);
 
   const [dest, setDest] = useState('');
   const [safeTxHashInput, setSafeTxHashInput] = useState('');
   const [signatureInput, setSignatureInput] = useState('');
 
   const readWallet = useCallback(async (requestAccounts: boolean) => {
-    const eth = injectedProvider();
-    if (!eth) {
-      setWallet({ status: 'none' });
-      setWalletProvider(null);
-      return;
-    }
     setWalletBusy(true);
     try {
-      const provider = new ethers.BrowserProvider(eth as unknown as ethers.Eip1193Provider);
-      const accounts = (await provider.send(
-        requestAccounts ? 'eth_requestAccounts' : 'eth_accounts',
-        [],
-      )) as string[];
-      const network = await provider.getNetwork();
-      const chainId = Number(network.chainId);
-      const account = accounts[0] ? ethers.getAddress(accounts[0]) : undefined;
-      setWalletProvider(account && chainId === CASE.bscChainId ? provider : null);
-      setWallet(
-        account
-          ? { status: 'connected', account, chainId }
-          : { status: 'disconnected', chainId },
-      );
-    } catch (e) {
-      setWallet({
-        status: 'error',
-        error: e instanceof Error ? e.message : String(e),
-      });
-      setWalletProvider(null);
+      const result = await chainPort().readWallet(requestAccounts);
+      setWalletProvider(result.providerHandle);
+      if (result.status === 'none') {
+        setWallet({ status: 'none' });
+      } else if (result.status === 'error') {
+        setWallet({ status: 'error', error: result.error });
+      } else if (result.status === 'connected') {
+        setWallet({ status: 'connected', account: result.account, chainId: result.chainId });
+      } else {
+        setWallet({ status: 'disconnected', chainId: result.chainId });
+      }
     } finally {
       setWalletBusy(false);
     }
@@ -148,43 +103,21 @@ export default function RecoveryPanel() {
 
   useEffect(() => {
     void readWallet(false);
-    const eth = injectedProvider();
     const handler = () => { void readWallet(false); };
-    eth?.on?.('accountsChanged', handler);
-    eth?.on?.('chainChanged', handler);
-    return () => {
-      eth?.removeListener?.('accountsChanged', handler);
-      eth?.removeListener?.('chainChanged', handler);
-    };
+    return chainPort().subscribeWalletChanges(handler);
   }, [readWallet]);
 
-  const destCheck = useMemo((): { checksummed: string | null; error: string | null } => {
-    const t = dest.trim();
-    if (!t) return { checksummed: null, error: null };
-    try {
-      const checksummed = ethers.getAddress(t);
-      if (checksummed === ethers.ZeroAddress) {
-        return { checksummed: null, error: 'La dirección destino no puede ser la dirección cero.' };
-      }
-      return { checksummed, error: null };
-    } catch {
-      return {
-        checksummed: null,
-        error: 'Dirección inválida o checksum incorrecto (getAddress de ethers). Copiala completa, con 0x + 40 hex.',
-      };
-    }
-  }, [dest]);
+  const destCheck = useMemo(
+    () => validateDestination(dest, (address) => chainPort().checksumAddress(address)),
+    [dest],
+  );
 
   const loadChain = useCallback(async (captureBaseline: boolean) => {
     setChainLoading(true);
     setChainError(null);
-    const disposable = walletProvider
-      ? null
-      : new ethers.JsonRpcProvider(BSC_PUBLIC_RPC, CASE.bscChainId, { staticNetwork: true });
-    const provider: ethers.Provider = walletProvider ?? disposable!;
     try {
-      const s = await fetchSafeOnChainState(
-        provider,
+      const s = await chainPort().fetchSafeOnChainState(
+        walletProvider,
         CASE.expectedProxy,
         CASE.bscUsdcToken,
         destCheck.checksummed ?? undefined,
@@ -201,7 +134,6 @@ export default function RecoveryPanel() {
     } catch (e) {
       setChainError(e instanceof Error ? e.message : String(e));
     } finally {
-      disposable?.destroy?.();
       setChainLoading(false);
     }
   }, [walletProvider, destCheck.checksummed]);
@@ -214,40 +146,31 @@ export default function RecoveryPanel() {
 
   const nonceBlocked = chainState?.nonce !== null && chainState?.nonce !== undefined && chainState.nonce !== 0n;
   const amountHuman = chainState
-    ? formatUnits(chainState.usdcBalanceWei, chainState.usdcDecimals)
+    ? chainPort().formatUnits(chainState.usdcBalanceWei, chainState.usdcDecimals)
     : CASE.bscUsdcBalanceHuman;
   const amountRaw = chainState ? chainState.usdcBalanceWei.toString() : CASE.bscUsdcBalanceRaw;
   const decimalsLabel = chainState ? chainState.usdcDecimals : 18;
 
-  const safeTxHashNorm = useMemo(() => {
-    const t = safeTxHashInput.trim().replace(/^0x/i, '');
-    if (!/^[0-9a-fA-F]{64}$/.test(t)) return null;
-    return `0x${t.toLowerCase()}`;
-  }, [safeTxHashInput]);
+  const safeTxHashNorm = useMemo(() => normalizeSafeTxHash(safeTxHashInput), [safeTxHashInput]);
 
   const sigParsed = useMemo(() => parseSignature(signatureInput), [signatureInput]);
   const sigParts = sigParsed && 'r' in sigParsed ? sigParsed : null;
 
-  const prepareCommand = `make podman-prepare-recovery RECOVERY_DESTINATION=${destCheck.checksummed ?? '<DIRECCION_DESTINO_0x_VALIDADA>'}`;
-  const castCommand = `cast wallet sign --no-hash ${safeTxHashNorm ?? '<SAFE_TX_HASH>'} --private-key <TU_CLAVE_QUE_TECLEAS_SOLO_EN_TU_TERMINAL>`;
-  const castInteractiveCommand = `cast wallet sign --no-hash --interactive ${safeTxHashNorm ?? '<SAFE_TX_HASH>'}`;
-  const signMakeCommand = `make podman-sign-recovery SAFE_TX_HASH=${safeTxHashNorm ? safeTxHashNorm.slice(2) : '<SAFE_TX_HASH_64_HEX_SIN_0x>'} PRIVATE_KEY=<TU_CLAVE_DEL_OWNER_QUE_TECLEAS_SOLO_EN_TU_TERMINAL>`;
-  const executeCommand = `make podman-execute-recovery RECOVERY_DESTINATION=${destCheck.checksummed ?? '<DIRECCION_DESTINO>'} R=${sigParts?.r ?? '<R>'} S=${sigParts?.s ?? '<S>'} V=${sigParts ? String(sigParts.v) : '<V>'} BROADCASTER_PRIVATE_KEY=<TU_LLAVE_DE_DIFUSION_QUE_TECLEAS_SOLO_EN_TU_TERMINAL>`;
+  const { prepareCommand, castCommand, castInteractiveCommand, signMakeCommand, executeCommand } =
+    buildRecoveryCommands({
+      checksummedDestination: destCheck.checksummed,
+      safeTxHashNorm,
+      sigParts,
+    });
 
   const ownerMatches = wallet.account?.toLowerCase() === CASE.ownerEoa.toLowerCase();
   const canLeavePrepare = Boolean(destCheck.checksummed) && !nonceBlocked;
   const nextDisabled = (activeStep === 2 && !canLeavePrepare);
 
-  const checks = useMemo(() => {
-    const nonceOk = baseline && chainState && baseline.nonce !== null && chainState.nonce !== null
-      ? chainState.nonce === baseline.nonce + 1n
-      : null;
-    const proxyZero = chainState ? chainState.usdcBalanceWei === 0n : null;
-    const destReceived = baseline && chainState && baseline.destBalanceWei !== null && chainState.destBalanceWei !== null
-      ? chainState.destBalanceWei >= baseline.destBalanceWei + baseline.proxyBalanceWei
-      : null;
-    return { nonceOk, proxyZero, destReceived };
-  }, [baseline, chainState]);
+  const checks = useMemo(
+    () => evaluateStep5Checks(baseline, chainState),
+    [baseline, chainState],
+  );
 
   const checkChip = (ok: boolean | null) =>
     ok === null
@@ -395,7 +318,7 @@ export default function RecoveryPanel() {
                   {chainState.proxyCreated ? `Sí (${chainState.proxyCodeSize} bytes)` : 'No (0 bytes — aún sin desplegar)'}
                 </DataLine>
                 <DataLine label={`Balance USDC (${chainState.usdcSymbol ?? 'USDC'}, ${chainState.usdcDecimals} decimales)`}>
-                  {formatUnits(chainState.usdcBalanceWei, chainState.usdcDecimals)} USDC ({chainState.usdcBalanceWei.toString()} unidades)
+                  {chainPort().formatUnits(chainState.usdcBalanceWei, chainState.usdcDecimals)} USDC ({chainState.usdcBalanceWei.toString()} unidades)
                 </DataLine>
                 {chainState.proxyCreated && (
                   <>
@@ -406,7 +329,7 @@ export default function RecoveryPanel() {
                   </>
                 )}
                 {chainState.destBalanceWei !== null && destCheck.checksummed && (
-                  <DataLine label="Balance USDC del destino indicado">{`${formatUnits(chainState.destBalanceWei, chainState.usdcDecimals)} USDC`}</DataLine>
+                  <DataLine label="Balance USDC del destino indicado">{`${chainPort().formatUnits(chainState.destBalanceWei, chainState.usdcDecimals)} USDC`}</DataLine>
                 )}
                 <Stack direction="row" spacing={1} flexWrap="wrap">
                   <Chip size="small" color={chainState.proxyCreated ? 'success' : 'warning'} label={chainState.proxyCreated ? 'Proxy desplegado' : 'Proxy aún sin desplegar'} />
@@ -636,7 +559,7 @@ export default function RecoveryPanel() {
                 {checkChip(checks.proxyZero && baseline ? chainState?.usdcBalanceWei === 0n : null)}
                 <Typography variant="body2">
                   balance USDC del proxy en 0
-                  {chainState ? ` (actual: ${formatUnits(chainState.usdcBalanceWei, chainState.usdcDecimals)} USDC)` : ''}
+                  {chainState ? ` (actual: ${chainPort().formatUnits(chainState.usdcBalanceWei, chainState.usdcDecimals)} USDC)` : ''}
                 </Typography>
               </Stack>
               <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">

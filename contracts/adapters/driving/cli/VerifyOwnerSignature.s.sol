@@ -11,7 +11,11 @@ import "forge-std/Script.sol";
  *   OWNER_EOA=0x6Cc524d11d1B7A3BBC60b3c2B59621a155e50056 \
  *   MESSAGE="Confirm ownership of 0x6Cc524d11d1B7A3BBC60b3c2B59621a155e50056 for BSC recovery of 0xf7D4B9e81a83Ba8b117e30d7A3128A527aC926a2" \
  *   SIGNATURE=0x... \
- *   forge script script/VerifyOwnerSignature.s.sol
+ *   forge script adapters/driving/cli/VerifyOwnerSignature.s.sol
+ *
+ * No use-case is extracted: the recovery step needs the Script vm helper
+ * (vm.toString) to build the EIP-191 hash, so it stays a thin driving
+ * adapter moved as-is; extracting it would change the hash construction.
  */
 contract VerifyOwnerSignature is Script {
     function run() external view {

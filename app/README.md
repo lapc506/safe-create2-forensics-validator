@@ -43,17 +43,33 @@ el esperado (los dos `MATCH: true` y `471.05467258 USDC`):
 
 ```bash
 cd app
-node -e "console.log('usa la UI o script/ValidateSafeProxy.s.sol para validar')"
-# La lógica de CREATE2 es idéntica a src/SafeCreate2Validator.sol.
+node -e "console.log('usa la UI o contracts/adapters/driving/cli/ValidateSafeProxy.s.sol para validar')"
+# La lógica de CREATE2 es idéntica a contracts/core/entities/SafeCreate2Validator.sol.
 ```
+
+## Arquitectura (Clean + Hexagonal, lado UI)
+
+```text
+src/core/entities/          # case.ts: constantes del caso (dominio puro)
+src/core/use-cases/         # recoveryFlow.ts: validación de destino, plantillas
+                            # de comandos, split r/s/v, criterios paso 5 (sin ethers/React)
+src/ports/                  # chain.ts: puerto de lectura on-chain/wallet (tipos + ChainPort)
+src/adapters/driven/chain/  # ethersChain.ts: implementación ethers v6 del puerto
+                            # (único módulo que importa ethers)
+src/adapters/driving/ui/    # paneles React finos (consumen el puerto, nunca ethers)
+src/main.tsx / App.tsx      # raíz de composición: main.tsx cablea el puerto
+```
+
+Las dependencias apuntan hacia adentro: `adapters → ports/use-cases → entities`;
+`core/` no importa `adapters/`, ethers ni React.
 
 ## Nota de seguridad
 
 Esta UI es una **demostración de validación forense**. No tiene llaves privadas, no firma ni
 broadcastea transacciones por sí sola, y no acepta claves en ningún formulario.
 La recuperación real requiere que el propietario (`OWNER_EOA`) prepare y firme la
-`execTransaction` en <b>su terminal local</b> (`script/PrepareBscRecovery.s.sol` +
-`cast wallet sign --no-hash …`; ver `script/ExecuteBscRecovery.s.sol` para la ejecución).
+`execTransaction` en <b>su terminal local</b> (`contracts/adapters/driving/cli/PrepareBscRecovery.s.sol` +
+`cast wallet sign --no-hash …`; ver `contracts/adapters/driving/cli/ExecuteBscRecovery.s.sol` para la ejecución).
 El paso 4 distingue dos llaves que nunca se teclean en la página (solo como marcadores en la
 terminal propia): la del owner, para firmar con `cast wallet sign --no-hash …` (o `--interactive`),
 y la de difusión (`BROADCASTER_PRIVATE_KEY`), que solo paga gas —no necesita ser la owner— para

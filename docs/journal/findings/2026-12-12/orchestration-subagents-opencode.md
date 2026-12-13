@@ -65,3 +65,15 @@ Las dos evidencias de better-toolkits viven en **ese** repo, junto a su change
   sonda de `podman-simulate-bsc-fork`): ver §8 de `ci-toolchain-parity.md`.
 - Dogfood de better-toolkits sin ejercitar Soldeer (R3) ni firma Safe en
   browser (R5/R9/R11): el record sigue `draft`.
+
+## 5. Reestructura hexagonal (ronda posterior, sin commit del worker)
+
+- `evidence-hexagonal-restructure.md`: el repo se remodeló como monorepo
+  Clean + Hexagonal (`contracts/core|ports|adapters` + `app/src/core|ports|
+  adapters`) sin cambios de comportamiento. Matriz verde ejecutada por el
+  worker: fmt/build (entity 1,929 B, bytecode idéntico salvo hash de
+  metadata), 10/10 unit+fuzz, replay BSC 1/1, dry-checks Prepare/Validate y
+  Execute→GS026 en simulación, Slither 0 hallazgos (scope histórico),
+  `podman build` + `make podman-test`, UI `pnpm build`, YAML válido y greps
+  de rutas viejas/dependencias limpios en archivos vivos. Queda en el working
+  tree para revisión, commit y CI real del controller.

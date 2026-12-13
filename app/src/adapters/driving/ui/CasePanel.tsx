@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, Grid, Typography, Box, Chip, Stack } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
-import { CASE } from '../case';
+import { CASE } from '../../../core/entities/case';
 
 function Field({ label, value, mono = true }: { label: string; value: string; mono?: boolean }) {
   return (

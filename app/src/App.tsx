@@ -3,10 +3,10 @@ import {
   AppBar, Toolbar, Typography, Container, Tabs, Tab, Box, Alert,
 } from '@mui/material';
 import FindInPageIcon from '@mui/icons-material/FindInPage';
-import CasePanel from './components/CasePanel';
-import OnChainStatus from './components/OnChainStatus';
-import Create2Panel from './components/Create2Panel';
-import RecoveryPanel from './components/RecoveryPanel';
+import CasePanel from './adapters/driving/ui/CasePanel';
+import OnChainStatus from './adapters/driving/ui/OnChainStatus';
+import Create2Panel from './adapters/driving/ui/Create2Panel';
+import RecoveryPanel from './adapters/driving/ui/RecoveryPanel';
 
 interface TabPanelProps {
   children?: React.ReactNode;

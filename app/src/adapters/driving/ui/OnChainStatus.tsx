@@ -4,9 +4,9 @@ import {
   Alert, AlertTitle, Chip, Stack, Divider,
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { CASE } from '../case';
-import { getProvider, fetchOnChainState, formatUnits } from '../chain';
-import type { OnChainState } from '../chain';
+import { CASE } from '../../../core/entities/case';
+import { chainPort } from '../../../ports/chain';
+import type { OnChainState } from '../../../ports/chain';
 
 export default function OnChainStatus() {
   const [state, setState] = useState<OnChainState | null>(null);
@@ -17,9 +17,7 @@ export default function OnChainStatus() {
     setLoading(true);
     setError(null);
     try {
-      const provider = getProvider();
-      const s = await fetchOnChainState(provider, CASE.expectedProxy, CASE.bscUsdcToken);
-      provider.destroy?.();
+      const s = await chainPort().fetchOnChainState(CASE.expectedProxy, CASE.bscUsdcToken);
       setState(s);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -61,7 +59,7 @@ export default function OnChainStatus() {
                   <Box>
                     <Typography variant="overline" color="text.secondary">USDC retenido</Typography>
                     <Typography variant="h4" sx={{ fontWeight: 700 }}>
-                      {formatUnits(state.usdcBalanceWei, state.usdcDecimals)}
+                      {chainPort().formatUnits(state.usdcBalanceWei, state.usdcDecimals)}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">Binance-Peg USDC</Typography>
                   </Box>

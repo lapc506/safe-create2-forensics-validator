@@ -4,5 +4,9 @@ cache
 out
 lib
 dependencies
+contracts/cache
+contracts/out
+contracts/dependencies
+contracts/broadcast
 .env
 *.log

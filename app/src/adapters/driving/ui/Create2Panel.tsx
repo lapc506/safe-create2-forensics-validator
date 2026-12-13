@@ -5,10 +5,9 @@ import {
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import VerifiedIcon from '@mui/icons-material/Verified';
-import { CASE } from '../case';
-import { getProvider, fetchProxyCreationCode } from '../chain';
-import { deriveCreate2 } from '../create2';
-import type { Create2Result } from '../create2';
+import { CASE } from '../../../core/entities/case';
+import { chainPort } from '../../../ports/chain';
+import type { Create2Result } from '../../../ports/chain';
 
 function Hex({ label, value }: { label: string; value: string }) {
   return (
@@ -28,10 +27,8 @@ export default function Create2Panel() {
     setLoading(true);
     setError(null);
     try {
-      const provider = getProvider();
-      const proxyCreationCode = await fetchProxyCreationCode(provider, CASE.factory);
-      provider.destroy?.();
-      const r = deriveCreate2(
+      const proxyCreationCode = await chainPort().fetchProxyCreationCode(CASE.factory);
+      const r = chainPort().deriveCreate2(
         proxyCreationCode,
         CASE.singleton,
         CASE.initializer,
@@ -54,7 +51,7 @@ export default function Create2Panel() {
     <Card>
       <CardHeader
         title="Verificación local de la dirección CREATE2"
-        subheader="Mismos cálculos que src/SafeCreate2Validator.sol (EIP-1014)"
+        subheader="Mismos cálculos que contracts/core/entities/SafeCreate2Validator.sol (EIP-1014)"
         action={
           <Button startIcon={<RefreshIcon />} onClick={load} disabled={loading}>Recalcular</Button>
         }
